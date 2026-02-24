@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Videokê</title>
+
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+  :root{
+    --bg:#0b0b0b;
+    --panel:rgba(16,16,16,.68);
+    --fg:#eaffd0;
+    --muted:rgba(234,255,208,.62);
+    --line:#1b1b1b;
+    --chipLine:#2a2a2a;
+    --focus:#d9ff7a;
+    --accent:#b6ff00;
+    --accentText:#061000;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+
+  body.lock{ overflow:hidden; touch-action:none; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 700px at 18% -10%, rgba(29,185,84,.22), transparent 60%),
+      radial-gradient(900px 520px at 88% 6%, rgba(255,0,210,.16), transparent 55%),
+      radial-gradient(900px 520px at 78% 86%, rgba(0,213,255,.10), transparent 55%),
+      var(--bg);
+    color:var(--fg);
+    font-family:-apple-system,system-ui,Segoe UI,Roboto,Arial;
+  }
+
+  /* ===== Splash using your cover (vertical iPhone friendly) ===== */
+  #splash{
+    position:fixed; inset:0; z-index:9999;
+    display:flex; align-items:center; justify-content:center;
+    background: #000;
+    
+    touch-action:none;
+    overscroll-behavior: contain;
+  }
+
+  .splashImg{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    background-image: url("cover.png");
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+}
+  .splashShade{
+    position:absolute; inset:0;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,.72), rgba(0,0,0,.22) 40%, rgba(0,0,0,.78));
+  }
+    .skipHint{
+    position:absolute;
+    left:0; right:0;
+    top: calc(16px + env(safe-area-inset-top));
+    text-align:center;
+    font-size:11px;
+    color: rgba(234,255,208,.65);
+    font-weight:800;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+  }
+  .pulse{
+    position:absolute;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    left:50%;
+    transform:translateX(-50%);
+    width:44px; height:44px; border-radius:999px;
+    border:1px solid rgba(29,185,84,.55);
+    box-shadow: 0 0 0 0 rgba(29,185,84,.35);
+    background: rgba(0,0,0,.15);
+    animation: pulse 1.25s infinite ease-out;
+  }
+  @keyframes pulse{
+    0%{ box-shadow: 0 0 0 0 rgba(29,185,84,.35); transform:translateX(-50%) scale(.96); }
+    70%{ box-shadow: 0 0 0 18px rgba(29,185,84,0); transform:translateX(-50%) scale(1.02); }
+    100%{ box-shadow: 0 0 0 0 rgba(29,185,84,0); transform:translateX(-50%) scale(.98); }
+  }
+  .hideSplash{ animation: splashOut .45s ease forwards; }
+  @keyframes splashOut{ to{ opacity:0; transform:scale(1.02); pointer-events:none; } }
+
+  /* ===== App UI (Spotify bath, minimal text) ===== */
+  header{
+    position:sticky; top:0; z-index:10;
+    padding-top: env(safe-area-inset-top);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    background: linear-gradient(rgba(10,10,10,.92), rgba(10,10,10,.75));
+    border-bottom:1px solid #121212;
+  }
+  .chips{
+    display:flex; gap:10px; overflow-x:auto;
+    padding: 12px 14px 12px 14px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .chip{
+    border:1px solid var(--chipLine);
+    background: rgba(0,0,0,.22);
+    color: rgba(234,255,208,.82);
+    padding:10px 12px; border-radius:999px;
+    font-weight:950; cursor:pointer; white-space:nowrap;
+    transition: transform .06s ease, background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .chip:active{ transform: scale(.98); }
+  .chip.active{
+    background: var(--accent);
+    color: var(--accentText);
+    border-color: var(--accent);
+  }
+  .chip:focus{ outline:2px solid var(--focus); outline-offset:2px; }
+
+  main{ padding: 10px 10px calc(18px + env(safe-area-inset-bottom)) 10px; }
+  .card{
+    background: linear-gradient(rgba(20,20,20,.66), rgba(12,12,12,.66));
+    border:1px solid #141414;
+    border-radius:16px;
+    overflow:hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+
+  a.row{
+    display:flex; gap:12px; padding:18px 14px;
+    border-bottom:1px solid var(--line);
+    text-decoration:none; color:inherit;
+    opacity:0; transform: translateY(10px);
+  }
+  a.row:last-child{ border-bottom:none; }
+  a.row:hover{ background: rgba(255,255,255,.03); }
+  a.row:active{ background: rgba(255,255,255,.05); }
+  a.row:focus{ outline:2px solid var(--focus); outline-offset:-2px; }
+
+  .card.form a.row{
+    animation: rowIn .42s ease forwards;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes rowIn{ to{ opacity:1; transform: translateY(0); } }
+
+  .num{
+    width:52px; flex:0 0 52px;
+    color: rgba(234,255,208,.40);
+    font-variant-numeric: tabular-nums;
+    font-weight:950; letter-spacing:.05em;
+  }
+  .meta{ min-width:0; flex:1 1 auto; }
+  .song{ font-size:16px; font-weight:1000; letter-spacing:-0.01em; line-height:1.25; }
+  .artist{ margin-top:6px; font-size:13px; color: var(--muted); font-weight:850; }
+
+  .badge{
+    margin-left:auto; align-self:center;
+    width:10px; height:10px; border-radius:999px;
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  @media (min-width: 980px){
+    main{ padding:18px; }
+    .card{ max-width:980px; margin:0 auto; }
+    a.row{ padding:22px 18px; }
+    .num{ width:70px; flex-basis:70px; font-size:16px; }
+    .song{ font-size:22px; }
+    .artist{ font-size:16px; }
+    .badge{ width:12px; height:12px; }
+    .chip{ padding:12px 14px; font-size:16px; }
+  }
+
+  /* --- Per-category colored chips (Spotify-like) --- */
+  .chip{
+    position:relative;
+    border-color: color-mix(in srgb, var(--chipColor, var(--chipLine)) 55%, rgba(0,0,0,0));
+    color: color-mix(in srgb, var(--chipColor, rgba(234,255,208,.82)) 35%, rgba(234,255,208,.82));
+  }
+  .chip::before{
+    content:"";
+    width:10px; height:10px; border-radius:999px;
+    background: var(--chipColor, var(--chipLine));
+    display:inline-block; margin-right:8px;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--chipColor, var(--accent)) 65%, transparent);
+    transform: translateY(1px);
+  }
+  .chip.active{
+    background: var(--chipColor, var(--accent));
+    border-color: var(--chipColor, var(--accent));
+    color: #0b0b0b;
+  }
+  .chip.active::before{
+    background: #0b0b0b;
+    box-shadow:none;
+  }
+  /* Make row accent dot follow active category */
+  .orb{ background: var(--accent); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+
+  /* --- V3 Dynamic themes (per category) --- */
+  :root{
+    --bg:#0b0f0c;
+    --panel:#101815;
+    --text:#e9f2ec;
+    --muted:#9aa7a0;
+    --accent:#1DB954;
+    --divider:rgba(255,255,255,.08);
+  }
+  body{ background:var(--bg) !important; color:var(--text) !important; }
+  .row{ background: color-mix(in srgb, var(--panel) 65%, transparent); border-bottom:1px solid var(--divider); }
+  .row:hover{ background: color-mix(in srgb, var(--panel) 80%, transparent); }
+  .num{ color: color-mix(in srgb, var(--text) 55%, var(--muted)); }
+  .title{ color: var(--text); }
+  .artist{ color: var(--muted); }
+  .glowDot{ background: var(--accent); box-shadow:0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
+
+  body[data-theme="Sertanejo"]{ --bg:#140c06; --panel:#1b120a; --text:#ffe9c9; --muted:#d0b48e; --accent:#ffb703; --divider:rgba(255,232,200,.10); }
+  body[data-theme="Rock Clássico"]{ --bg:#07070b; --panel:#101022; --text:#eef0ff; --muted:#b5b9e8; --accent:#8a5cff; }
+  body[data-theme="Samba Brasileiro"]{ --bg:#0a0a07; --panel:#14110a; --text:#fff2c2; --muted:#e7d49b; --accent:#ffd166; }
+  body[data-theme="K-pop"]{ --bg:#07030a; --panel:#140a18; --text:#ffe9ff; --muted:#dcb6e6; --accent:#ff4fd8; }
+  body[data-theme="Reggae"]{ --bg:#04100b; --panel:#0b1a12; --text:#e6ffef; --muted:#bfe9cf; --accent:#2ecc71; }
+  body[data-theme="Hip Hop / Rap"]{ --bg:#0b0712; --panel:#151022; --text:#f3edff; --muted:#c7b8f3; --accent:#9b5de5; }
+  body[data-theme="Gaúchas"]{ --bg:#0f0606; --panel:#1a0b0b; --text:#ffecec; --muted:#e0b3b3; --accent:#e63946; }
+  body[data-theme="Bossa Nova"]{ --bg:#050b10; --panel:#0c151c; --text:#e6f4ff; --muted:#b6d6ee; --accent:#4dabf7; }
+  body[data-theme="Tropicália"]{ --bg:#041111; --panel:#0a1b1b; --text:#e8fffb; --muted:#b6efe5; --accent:#00f5d4; }
+  body[data-theme="Jovem Guarda"]{ --bg:#100a05; --panel:#1c120a; --text:#fff1dd; --muted:#e2c6a2; --accent:#f4a261; }
+  body[data-theme="Internacional"]{ --bg:#07110a; --panel:#0f1b12; --text:#eafff0; --muted:#b9e4c7; --accent:#1DB954; }
+  body[data-theme="Pop/Rock BR"]{ --bg:#061006; --panel:#0e1a0e; --text:#eaffea; --muted:#bfe6bf; --accent:#b6ff00; }
+
+  /* --- Queue UI --- */
+  #queueFab{
+    position:fixed; right:16px; bottom:16px; z-index:12000;
+    width:54px; height:54px; border-radius:999px;
+    background: color-mix(in srgb, var(--panel) 88%, rgba(0,0,0,.15));
+    border:1px solid var(--divider);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  #queueFab .dot{ width:12px; height:12px; border-radius:999px; background: var(--accent); box-shadow:0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); margin-right:10px; }
+  #queueFab .count{ font-weight:900; color:var(--text); font-size:14px; }
+  #queueFab.hidden{ display:none; }
+
+  #queueOverlay{ position:fixed; inset:0; z-index:12001; background: rgba(0,0,0,.55); display:none; }
+  #queueOverlay.show{ display:block; }
+
+  #queueSheet{
+    position:fixed; left:0; right:0; bottom:0; z-index:12002;
+    transform: translateY(110%);
+    transition: transform .25s ease;
+    background: color-mix(in srgb, var(--panel) 94%, rgba(0,0,0,.1));
+    border-top: 1px solid var(--divider);
+    border-top-left-radius:18px;
+    border-top-right-radius:18px;
+    max-height: 70vh;
+    overflow:hidden;
+    box-shadow: 0 -14px 40px rgba(0,0,0,.55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  #queueSheet.show{ transform: translateY(0%); }
+
+  #queueHeader{ padding:14px 16px 10px; display:flex; align-items:center; justify-content:space-between; }
+  #queueHeader .qtitle{ font-weight:900; color:var(--text); font-size:16px; }
+  #queueHeader .qactions{ display:flex; gap:10px; }
+  .qbtn{ font-size:12px; font-weight:900; padding:8px 10px; border-radius:999px; border:1px solid var(--divider); background: transparent; color:var(--text); }
+  .qbtn.primary{ border-color: color-mix(in srgb, var(--accent) 60%, var(--divider)); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+  .holdHint{ font-size:11px; color: color-mix(in srgb, var(--muted) 85%, transparent); padding: 0 16px 8px; }
+  #queueList{ overflow:auto; max-height: calc(70vh - 64px); padding: 0 10px 14px; }
+  .qitem{ display:flex; align-items:center; justify-content:space-between; padding:12px 10px; border-bottom:1px solid var(--divider); }
+  .qitem .meta{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .qitem .m1{ font-weight:900; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qitem .m2{ font-weight:800; color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qitem .remove{ width:34px; height:34px; border-radius:999px; border:1px solid var(--divider); background: transparent; color:var(--text); display:flex; align-items:center; justify-content:center; font-weight:900; }
+
+
+  body[data-theme="BOOM!"]{
+    --bg:#120406;
+    --panel:#1c0a0d;
+    --text:#ffecec;
+    --muted:#f2b8c0;
+    --accent:#ff003c;
+    --divider:rgba(255,220,230,.10);
+  }
+
+
+  .signature{
+    position:absolute;
+    left:0; right:0;
+    bottom:14px;
+    text-align:center;
+    font-weight:700;
+    letter-spacing:2px;
+    font-size:12px;
+    color:#2a2a2a;
+    opacity:.8;
+    text-transform:lowercase;
+    pointer-events:none;
+  }
+
+  @keyframes tapImpact {
+    0% { transform: translateX(0) scale(1); }
+    30% { transform: translateX(0) scale(0.96); }
+    60% { transform: translateX(0) scale(1.03); }
+    100% { transform: translateX(0) scale(1); }
+  }
+  .impact{ animation: tapImpact .25s ease; }
+  @keyframes fabPop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+  #queueFab.pop{ animation: fabPop .30s ease; }
+</style>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+  <meta name="theme-color" content="#000000">
+</head>
+<body>
+
+<div id="splash" aria-label="Tela inicial">
+  <div class="splashImg" aria-hidden="true"></div>
+  <div class="splashShade" aria-hidden="true"></div>
+  <div class="skipHint">abrindo…</div>
+  <div class="signature">by Daniel Gerzson</div>
+  <div class="pulse" aria-hidden="true"></div>
+</div>
+
+<header>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <div class="card" id="list"></div>
+</main>
+
+<script>
+const songs = [{"id": 1, "category": "Pop/Rock BR", "artist": "Alceu Valença", "title": "Anunciação"}, {"id": 2, "category": "Pop/Rock BR", "artist": "Alceu Valença", "title": "La Belle de Jour"}, {"id": 3, "category": "Pop/Rock BR", "artist": "Alceu Valença", "title": "Tropicana"}, {"id": 4, "category": "Pop/Rock BR", "artist": "Barão Vermelho", "title": "Bete Balanço"}, {"id": 5, "category": "Pop/Rock BR", "artist": "Barão Vermelho", "title": "Codinome Beija-Flor"}, {"id": 6, "category": "Pop/Rock BR", "artist": "Barão Vermelho", "title": "Maior Abandonado"}, {"id": 7, "category": "Pop/Rock BR", "artist": "Barão Vermelho", "title": "Por Você"}, {"id": 8, "category": "Pop/Rock BR", "artist": "Barão Vermelho", "title": "Pro Dia Nascer Feliz"}, {"id": 9, "category": "Pop/Rock BR", "artist": "Barão Vermelho", "title": "Puro Êxtase"}, {"id": 10, "category": "Pop/Rock BR", "artist": "Blitz", "title": "Você Não Soube Me Amar"}, {"id": 11, "category": "Pop/Rock BR", "artist": "Capital Inicial", "title": "Primeiros Erros"}, {"id": 12, "category": "Pop/Rock BR", "artist": "Capital Inicial", "title": "À Sua Maneira"}, {"id": 13, "category": "Pop/Rock BR", "artist": "Cascavelletes", "title": "Sob Um Céu de Blues"}, {"id": 14, "category": "Pop/Rock BR", "artist": "Cazuza", "title": "Exagerado"}, {"id": 15, "category": "Pop/Rock BR", "artist": "Cazuza", "title": "Ideologia"}, {"id": 16, "category": "Pop/Rock BR", "artist": "Charlie Brown Jr", "title": "Céu Azul"}, {"id": 17, "category": "Pop/Rock BR", "artist": "Charlie Brown Jr", "title": "Dias de Luta"}, {"id": 18, "category": "Pop/Rock BR", "artist": "Charlie Brown Jr", "title": "Dias de Luta, Dias de Glória"}, {"id": 19, "category": "Pop/Rock BR", "artist": "Charlie Brown Jr", "title": "Proibida pra Mim (Grazon)"}, {"id": 20, "category": "Pop/Rock BR", "artist": "Charlie Brown Jr", "title": "Samba Makossa"}, {"id": 21, "category": "Pop/Rock BR", "artist": "Charlie Brown Jr", "title": "Só os Loucos Sabem"}, {"id": 22, "category": "Pop/Rock BR", "artist": "Cidadão Quem", "title": "Ao Fim de Tudo"}, {"id": 23, "category": "Pop/Rock BR", "artist": "Cidadão Quem", "title": "Dia Especial"}, {"id": 24, "category": "Pop/Rock BR", "artist": "Cidadão Quem", "title": "Pinhal"}, {"id": 25, "category": "Pop/Rock BR", "artist": "Cássia Eller", "title": "Malandragem"}, {"id": 26, "category": "Pop/Rock BR", "artist": "Detonautas", "title": "Olhos Certos"}, {"id": 27, "category": "Pop/Rock BR", "artist": "Engenheiros do Hawaii", "title": "Infinita Highway"}, {"id": 28, "category": "Pop/Rock BR", "artist": "Frejat", "title": "Amor Pra Recomeçar"}, {"id": 29, "category": "Pop/Rock BR", "artist": "Gilberto Gil", "title": "Andar com Fé"}, {"id": 30, "category": "Pop/Rock BR", "artist": "Graforréia Xilarmônica", "title": "Amigo Punk"}, {"id": 31, "category": "Pop/Rock BR", "artist": "Jota Quest", "title": "Do Seu Lado"}, {"id": 32, "category": "Pop/Rock BR", "artist": "Jota Quest", "title": "Só Hoje"}, {"id": 33, "category": "Pop/Rock BR", "artist": "Kid Abelha", "title": "Como Eu Quero"}, {"id": 34, "category": "Pop/Rock BR", "artist": "Kid Abelha", "title": "Pintura Íntima"}, {"id": 35, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Ainda É Cedo"}, {"id": 36, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Eduardo e Mônica"}, {"id": 37, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Faroeste Caboclo"}, {"id": 38, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Há Tempos"}, {"id": 39, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Pais e Filhos"}, {"id": 40, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Que País É Este"}, {"id": 41, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Será"}, {"id": 42, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Tempo Perdido"}, {"id": 43, "category": "Pop/Rock BR", "artist": "Legião Urbana", "title": "Índios"}, {"id": 44, "category": "Pop/Rock BR", "artist": "Los Hermanos", "title": "Anna Júlia"}, {"id": 45, "category": "Pop/Rock BR", "artist": "Lulu Santos", "title": "Apenas Mais Uma"}, {"id": 46, "category": "Pop/Rock BR", "artist": "Lulu Santos", "title": "Tempos Modernos"}, {"id": 47, "category": "Pop/Rock BR", "artist": "Mamonas Assassinas", "title": "Chopis Centis"}, {"id": 48, "category": "Pop/Rock BR", "artist": "Mamonas Assassinas", "title": "Pelados em Santos"}, {"id": 49, "category": "Pop/Rock BR", "artist": "Mamonas Assassinas", "title": "Robocop Gay"}, {"id": 50, "category": "Pop/Rock BR", "artist": "Mamonas Assassinas", "title": "Sabão Crá Crá"}, {"id": 51, "category": "Pop/Rock BR", "artist": "Mamonas Assassinas", "title": "Vira-Vira"}, {"id": 52, "category": "Pop/Rock BR", "artist": "Marcelo D2", "title": "A Procura da Batida Perfeita"}, {"id": 53, "category": "Pop/Rock BR", "artist": "Marcelo D2", "title": "Desabafo"}, {"id": 54, "category": "Pop/Rock BR", "artist": "Marcelo D2", "title": "Eu Tive Um Sonho"}, {"id": 55, "category": "Pop/Rock BR", "artist": "Marcelo D2", "title": "Qual É"}, {"id": 56, "category": "Pop/Rock BR", "artist": "Nando Reis", "title": "All Star"}, {"id": 57, "category": "Pop/Rock BR", "artist": "Nando Reis", "title": "Relicário"}, {"id": 58, "category": "Pop/Rock BR", "artist": "Nenhum de Nós", "title": "Amanhã ou Depois"}, {"id": 59, "category": "Pop/Rock BR", "artist": "Nenhum de Nós", "title": "Camila Camila"}, {"id": 60, "category": "Pop/Rock BR", "artist": "Nenhum de Nós", "title": "Extraño"}, {"id": 61, "category": "Pop/Rock BR", "artist": "Nenhum de Nós", "title": "O Astronauta de Mármore"}, {"id": 62, "category": "Pop/Rock BR", "artist": "Nenhum de Nós", "title": "Paz e Amor"}, {"id": 63, "category": "Pop/Rock BR", "artist": "Nenhum de Nós", "title": "Você Vai Lembrar de Mim"}, {"id": 64, "category": "Pop/Rock BR", "artist": "Papas da Língua", "title": "Blusinha Branca"}, {"id": 65, "category": "Pop/Rock BR", "artist": "Papas da Língua", "title": "Eu Sei"}, {"id": 66, "category": "Pop/Rock BR", "artist": "Papas da Língua", "title": "Lua Cheia"}, {"id": 67, "category": "Pop/Rock BR", "artist": "Papas da Língua", "title": "Vem Pra Cá"}, {"id": 68, "category": "Pop/Rock BR", "artist": "Paralamas", "title": "Alagados"}, {"id": 69, "category": "Pop/Rock BR", "artist": "Paralamas", "title": "Meu Erro"}, {"id": 70, "category": "Pop/Rock BR", "artist": "Pitty", "title": "Equalize"}, {"id": 71, "category": "Pop/Rock BR", "artist": "Planet Hemp", "title": "Dig Dig Dig (Hempa)"}, {"id": 72, "category": "Pop/Rock BR", "artist": "Planet Hemp", "title": "Legalize Já"}, {"id": 73, "category": "Pop/Rock BR", "artist": "Planet Hemp", "title": "Mantenha o Respeito"}, {"id": 74, "category": "Pop/Rock BR", "artist": "Raul Seixas", "title": "Metamorfose Ambulante"}, {"id": 75, "category": "Pop/Rock BR", "artist": "Reação em Cadeia", "title": "Eu Não Pertenço a Você"}, {"id": 76, "category": "Pop/Rock BR", "artist": "Reação em Cadeia", "title": "Infierno"}, {"id": 77, "category": "Pop/Rock BR", "artist": "Reação em Cadeia", "title": "Me Odeie"}, {"id": 78, "category": "Pop/Rock BR", "artist": "Sandy & Junior", "title": "A Lenda"}, {"id": 79, "category": "Pop/Rock BR", "artist": "Sandy & Junior", "title": "Desperdiçou"}, {"id": 80, "category": "Pop/Rock BR", "artist": "Sandy & Junior", "title": "Imortal"}, {"id": 81, "category": "Pop/Rock BR", "artist": "Sandy & Junior", "title": "Quando Você Passa"}, {"id": 82, "category": "Pop/Rock BR", "artist": "Skank", "title": "Garota Nacional"}, {"id": 83, "category": "Pop/Rock BR", "artist": "Skank", "title": "Vou Deixar"}, {"id": 84, "category": "Pop/Rock BR", "artist": "Tiago Iorc", "title": "Amei Te Ver"}, {"id": 85, "category": "Pop/Rock BR", "artist": "Tiago Iorc", "title": "Coisa Linda"}, {"id": 86, "category": "Pop/Rock BR", "artist": "Tiago Iorc", "title": "Tangerina"}, {"id": 87, "category": "Pop/Rock BR", "artist": "Titãs", "title": "Epitáfio"}, {"id": 88, "category": "Pop/Rock BR", "artist": "Titãs", "title": "Flores"}, {"id": 89, "category": "Pop/Rock BR", "artist": "Tribalistas", "title": "Já Sei Namorar"}, {"id": 90, "category": "Pop/Rock BR", "artist": "Tribalistas", "title": "Velha Infância"}, {"id": 91, "category": "Pop/Rock BR", "artist": "Vitor Kley", "title": "O Sol"}, {"id": 92, "category": "Internacional", "artist": "a-ha", "title": "Take On Me"}, {"id": 93, "category": "Internacional", "artist": "ABBA", "title": "Dancing Queen"}, {"id": 94, "category": "Internacional", "artist": "ABBA", "title": "Mamma Mia"}, {"id": 95, "category": "Internacional", "artist": "Adele", "title": "Rolling in the Deep"}, {"id": 96, "category": "Internacional", "artist": "Adele", "title": "Set Fire to the Rain"}, {"id": 97, "category": "Internacional", "artist": "Adele", "title": "Someone Like You"}, {"id": 98, "category": "Internacional", "artist": "Alanis Morissette", "title": "Hand in My Pocket"}, {"id": 99, "category": "Internacional", "artist": "Alanis Morissette", "title": "Ironic"}, {"id": 100, "category": "Internacional", "artist": "Alanis Morissette", "title": "Thank U"}, {"id": 101, "category": "Internacional", "artist": "Alanis Morissette", "title": "You Oughta Know"}, {"id": 102, "category": "Internacional", "artist": "Avicii", "title": "Levels"}, {"id": 103, "category": "Internacional", "artist": "Avicii", "title": "Wake Me Up"}, {"id": 104, "category": "Internacional", "artist": "Backstreet Boys", "title": "Everybody"}, {"id": 105, "category": "Internacional", "artist": "Backstreet Boys", "title": "I Want It That Way"}, {"id": 106, "category": "Internacional", "artist": "Bastille", "title": "Pompeii"}, {"id": 107, "category": "Internacional", "artist": "Beyoncé", "title": "Crazy in Love"}, {"id": 108, "category": "Internacional", "artist": "Beyoncé", "title": "Single Ladies"}, {"id": 109, "category": "Internacional", "artist": "Billie Eilish", "title": "bad guy"}, {"id": 110, "category": "Internacional", "artist": "Billy Joel", "title": "Uptown Girl"}, {"id": 111, "category": "Internacional", "artist": "Britney Spears", "title": "...Baby One More Time"}, {"id": 112, "category": "Internacional", "artist": "Britney Spears", "title": "Oops!... I Did It Again"}, {"id": 113, "category": "Internacional", "artist": "Britney Spears", "title": "Toxic"}, {"id": 114, "category": "Internacional", "artist": "Bruno Mars", "title": "24K Magic"}, {"id": 115, "category": "Internacional", "artist": "Bruno Mars", "title": "Just the Way You Are"}, {"id": 116, "category": "Internacional", "artist": "Bruno Mars", "title": "Locked Out of Heaven"}, {"id": 117, "category": "Internacional", "artist": "Bruno Mars", "title": "Treasure"}, {"id": 118, "category": "Internacional", "artist": "BTS", "title": "Dynamite"}, {"id": 119, "category": "Internacional", "artist": "Carly Rae Jepsen", "title": "Call Me Maybe"}, {"id": 120, "category": "Internacional", "artist": "Chet Faker", "title": "Gold"}, {"id": 121, "category": "Internacional", "artist": "Chet Faker", "title": "I'm Into You"}, {"id": 122, "category": "Internacional", "artist": "Chet Faker", "title": "No Diggity"}, {"id": 123, "category": "Internacional", "artist": "Chet Faker", "title": "Talk Is Cheap"}, {"id": 124, "category": "Internacional", "artist": "Christina Aguilera", "title": "Genie in a Bottle"}, {"id": 125, "category": "Internacional", "artist": "Coldplay", "title": "Clocks"}, {"id": 126, "category": "Internacional", "artist": "Coldplay", "title": "Paradise"}, {"id": 127, "category": "Internacional", "artist": "Coldplay", "title": "Viva La Vida"}, {"id": 128, "category": "Internacional", "artist": "Coldplay", "title": "Yellow"}, {"id": 129, "category": "Internacional", "artist": "Cyndi Lauper", "title": "Girls Just Want to Have Fun"}, {"id": 130, "category": "Internacional", "artist": "Daft Punk", "title": "Get Lucky"}, {"id": 131, "category": "Internacional", "artist": "Daft Punk", "title": "One More Time"}, {"id": 132, "category": "Internacional", "artist": "David Guetta ft. Sia", "title": "Titanium"}, {"id": 133, "category": "Internacional", "artist": "Dua Lipa", "title": "Don’t Start Now"}, {"id": 134, "category": "Internacional", "artist": "Dua Lipa", "title": "Levitating"}, {"id": 135, "category": "Internacional", "artist": "Dua Lipa", "title": "New Rules"}, {"id": 136, "category": "Internacional", "artist": "Ed Sheeran", "title": "Bad Habits"}, {"id": 137, "category": "Internacional", "artist": "Ed Sheeran", "title": "Shape of You"}, {"id": 138, "category": "Internacional", "artist": "Fito Páez", "title": "11 y 6"}, {"id": 139, "category": "Internacional", "artist": "Fito Páez", "title": "El Amor Después del Amor"}, {"id": 140, "category": "Internacional", "artist": "Fito Páez", "title": "Mariposa Tecknicolor"}, {"id": 141, "category": "Internacional", "artist": "Gnarls Barkley", "title": "Crazy"}, {"id": 142, "category": "Internacional", "artist": "Gwen Stefani", "title": "Hollaback Girl"}, {"id": 143, "category": "Internacional", "artist": "Harry Styles", "title": "As It Was"}, {"id": 144, "category": "Internacional", "artist": "Harry Styles", "title": "Watermelon Sugar"}, {"id": 145, "category": "Internacional", "artist": "Imagine Dragons", "title": "Believer"}, {"id": 146, "category": "Internacional", "artist": "Imagine Dragons", "title": "Demons"}, {"id": 147, "category": "Internacional", "artist": "Imagine Dragons", "title": "Follow You"}, {"id": 148, "category": "Internacional", "artist": "Imagine Dragons", "title": "Natural"}, {"id": 149, "category": "Internacional", "artist": "Imagine Dragons", "title": "On Top of the World"}, {"id": 150, "category": "Internacional", "artist": "Imagine Dragons", "title": "Radioactive"}, {"id": 151, "category": "Internacional", "artist": "Imagine Dragons", "title": "Thunder"}, {"id": 152, "category": "Internacional", "artist": "Imagine Dragons", "title": "Whatever It Takes"}, {"id": 153, "category": "Internacional", "artist": "Jack Johnson", "title": "Banana Pancakes"}, {"id": 154, "category": "Internacional", "artist": "Jack Johnson", "title": "Better Together"}, {"id": 155, "category": "Internacional", "artist": "Jack Johnson", "title": "Sitting, Waiting, Wishing"}, {"id": 156, "category": "Internacional", "artist": "Jack Johnson", "title": "Upside Down"}, {"id": 157, "category": "Internacional", "artist": "Joan Osborne", "title": "One of Us"}, {"id": 158, "category": "Internacional", "artist": "John Mayer", "title": "Gravity"}, {"id": 159, "category": "Internacional", "artist": "John Mayer", "title": "New Light"}, {"id": 160, "category": "Internacional", "artist": "John Mayer", "title": "Slow Dancing in a Burning Room"}, {"id": 161, "category": "Internacional", "artist": "John Mayer", "title": "Your Body Is a Wonderland"}, {"id": 162, "category": "Internacional", "artist": "Journey", "title": "Don’t Stop Believin’"}, {"id": 163, "category": "Internacional", "artist": "Justin Bieber", "title": "Love Yourself"}, {"id": 164, "category": "Internacional", "artist": "Justin Bieber", "title": "Sorry"}, {"id": 165, "category": "Internacional", "artist": "Justin Timberlake", "title": "Can’t Stop the Feeling!"}, {"id": 166, "category": "Internacional", "artist": "Katy Perry", "title": "Firework"}, {"id": 167, "category": "Internacional", "artist": "Katy Perry", "title": "Roar"}, {"id": 168, "category": "Internacional", "artist": "Keane", "title": "Bedshaped"}, {"id": 169, "category": "Internacional", "artist": "Keane", "title": "Crystal Ball"}, {"id": 170, "category": "Internacional", "artist": "Keane", "title": "Everybody's Changing"}, {"id": 171, "category": "Internacional", "artist": "Keane", "title": "Is It Any Wonder?"}, {"id": 172, "category": "Internacional", "artist": "Keane", "title": "Perfect Symmetry"}, {"id": 173, "category": "Internacional", "artist": "Keane", "title": "Silenced by the Night"}, {"id": 174, "category": "Internacional", "artist": "Keane", "title": "Somewhere Only We Know"}, {"id": 175, "category": "Internacional", "artist": "Keane", "title": "This Is the Last Time"}, {"id": 176, "category": "Internacional", "artist": "Kings of Leon", "title": "Closer"}, {"id": 177, "category": "Internacional", "artist": "Kings of Leon", "title": "Pyro"}, {"id": 178, "category": "Internacional", "artist": "Kings of Leon", "title": "Sex on Fire"}, {"id": 179, "category": "Internacional", "artist": "Kings of Leon", "title": "Use Somebody"}, {"id": 180, "category": "Internacional", "artist": "Lady Gaga", "title": "Bad Romance"}, {"id": 181, "category": "Internacional", "artist": "Lady Gaga", "title": "Poker Face"}, {"id": 182, "category": "Internacional", "artist": "LMFAO", "title": "Party Rock Anthem"}, {"id": 183, "category": "Internacional", "artist": "LMFAO", "title": "Sexy and I Know It"}, {"id": 184, "category": "Internacional", "artist": "Luis Fonsi ft. Daddy Yankee", "title": "Despacito"}, {"id": 185, "category": "Internacional", "artist": "Madonna", "title": "Like a Prayer"}, {"id": 186, "category": "Internacional", "artist": "Madonna", "title": "Material Girl"}, {"id": 187, "category": "Internacional", "artist": "Madonna", "title": "Vogue"}, {"id": 188, "category": "Internacional", "artist": "Mark Ronson ft. Bruno Mars", "title": "Uptown Funk"}, {"id": 189, "category": "Internacional", "artist": "Michael Jackson", "title": "Beat It"}, {"id": 190, "category": "Internacional", "artist": "Michael Jackson", "title": "Billie Jean"}, {"id": 191, "category": "Internacional", "artist": "Michael Jackson", "title": "Smooth Criminal"}, {"id": 192, "category": "Internacional", "artist": "Michael Jackson", "title": "Wanna Be Startin’ Somethin’"}, {"id": 193, "category": "Internacional", "artist": "Miley Cyrus", "title": "Flowers"}, {"id": 194, "category": "Internacional", "artist": "Mumford & Sons", "title": "Awake My Soul"}, {"id": 195, "category": "Internacional", "artist": "Mumford & Sons", "title": "Babel"}, {"id": 196, "category": "Internacional", "artist": "Mumford & Sons", "title": "Believe"}, {"id": 197, "category": "Internacional", "artist": "Mumford & Sons", "title": "Guiding Light"}, {"id": 198, "category": "Internacional", "artist": "Mumford & Sons", "title": "Hopeless Wanderer"}, {"id": 199, "category": "Internacional", "artist": "Mumford & Sons", "title": "I Will Wait"}, {"id": 200, "category": "Internacional", "artist": "Mumford & Sons", "title": "Little Lion Man"}, {"id": 201, "category": "Internacional", "artist": "Mumford & Sons", "title": "Lover of the Light"}, {"id": 202, "category": "Internacional", "artist": "Mumford & Sons", "title": "The Cave"}, {"id": 203, "category": "Internacional", "artist": "Olivia Rodrigo", "title": "drivers license"}, {"id": 204, "category": "Internacional", "artist": "Olivia Rodrigo", "title": "good 4 u"}, {"id": 205, "category": "Internacional", "artist": "OneRepublic", "title": "Apologize"}, {"id": 206, "category": "Internacional", "artist": "OneRepublic", "title": "Counting Stars"}, {"id": 207, "category": "Internacional", "artist": "Outkast", "title": "Hey Ya!"}, {"id": 208, "category": "Internacional", "artist": "Pharrell Williams", "title": "Happy"}, {"id": 209, "category": "Internacional", "artist": "PSY", "title": "Gangnam Style"}, {"id": 210, "category": "Internacional", "artist": "Rihanna", "title": "Umbrella"}, {"id": 211, "category": "Internacional", "artist": "Rihanna", "title": "We Found Love"}, {"id": 212, "category": "Internacional", "artist": "Shakira", "title": "Hips Don’t Lie"}, {"id": 213, "category": "Internacional", "artist": "Shakira", "title": "Whenever, Wherever"}, {"id": 214, "category": "Internacional", "artist": "Sia", "title": "Chandelier"}, {"id": 215, "category": "Internacional", "artist": "Sufjan Stevens", "title": "Chicago"}, {"id": 216, "category": "Internacional", "artist": "Taylor Swift", "title": "Anti-Hero"}, {"id": 217, "category": "Internacional", "artist": "Taylor Swift", "title": "Blank Space"}, {"id": 218, "category": "Internacional", "artist": "Taylor Swift", "title": "Shake It Off"}, {"id": 219, "category": "Internacional", "artist": "The Weeknd", "title": "Blinding Lights"}, {"id": 220, "category": "Internacional", "artist": "The Weeknd", "title": "Save Your Tears"}, {"id": 221, "category": "Internacional", "artist": "The Weeknd", "title": "Starboy"}, {"id": 222, "category": "Internacional", "artist": "Tom Petty", "title": "Free Fallin'"}, {"id": 223, "category": "Internacional", "artist": "Whitney Houston", "title": "I Wanna Dance with Somebody"}, {"id": 224, "category": "Rock Clássico", "artist": "AC/DC", "title": "Back in Black"}, {"id": 225, "category": "Rock Clássico", "artist": "AC/DC", "title": "Highway to Hell"}, {"id": 226, "category": "Rock Clássico", "artist": "Aerosmith", "title": "Dream On"}, {"id": 227, "category": "Rock Clássico", "artist": "Aerosmith", "title": "Walk This Way"}, {"id": 228, "category": "Rock Clássico", "artist": "Black Sabbath", "title": "Iron Man"}, {"id": 229, "category": "Rock Clássico", "artist": "Black Sabbath", "title": "Paranoid"}, {"id": 230, "category": "Rock Clássico", "artist": "Bon Jovi", "title": "It’s My Life"}, {"id": 231, "category": "Rock Clássico", "artist": "Bon Jovi", "title": "Livin’ on a Prayer"}, {"id": 232, "category": "Rock Clássico", "artist": "Bon Jovi", "title": "You Give Love a Bad Name"}, {"id": 233, "category": "Rock Clássico", "artist": "Brandon Flowers", "title": "Crossfire"}, {"id": 234, "category": "Rock Clássico", "artist": "Counting Crows", "title": "Accidentally in Love"}, {"id": 235, "category": "Rock Clássico", "artist": "Counting Crows", "title": "Mr. Jones"}, {"id": 236, "category": "Rock Clássico", "artist": "Counting Crows", "title": "Round Here"}, {"id": 237, "category": "Rock Clássico", "artist": "Deep Purple", "title": "Smoke on the Water"}, {"id": 238, "category": "Rock Clássico", "artist": "Foo Fighters", "title": "Best of You"}, {"id": 239, "category": "Rock Clássico", "artist": "Foo Fighters", "title": "Everlong"}, {"id": 240, "category": "Rock Clássico", "artist": "Foo Fighters", "title": "Learn to Fly"}, {"id": 241, "category": "Rock Clássico", "artist": "Foo Fighters", "title": "The Pretender"}, {"id": 242, "category": "Rock Clássico", "artist": "Foo Fighters", "title": "Times Like These"}, {"id": 243, "category": "Rock Clássico", "artist": "Green Day", "title": "Basket Case"}, {"id": 244, "category": "Rock Clássico", "artist": "Green Day", "title": "Boulevard of Broken Dreams"}, {"id": 245, "category": "Rock Clássico", "artist": "Guns N' Roses", "title": "Don't Cry"}, {"id": 246, "category": "Rock Clássico", "artist": "Guns N' Roses", "title": "November Rain"}, {"id": 247, "category": "Rock Clássico", "artist": "Guns N' Roses", "title": "Paradise City"}, {"id": 248, "category": "Rock Clássico", "artist": "Guns N' Roses", "title": "Patience"}, {"id": 249, "category": "Rock Clássico", "artist": "Guns N' Roses", "title": "Sweet Child O' Mine"}, {"id": 250, "category": "Rock Clássico", "artist": "Guns N’ Roses", "title": "November Rain"}, {"id": 251, "category": "Rock Clássico", "artist": "Guns N’ Roses", "title": "Sweet Child O’ Mine"}, {"id": 252, "category": "Rock Clássico", "artist": "Led Zeppelin", "title": "Stairway to Heaven"}, {"id": 253, "category": "Rock Clássico", "artist": "Led Zeppelin", "title": "Whole Lotta Love"}, {"id": 254, "category": "Rock Clássico", "artist": "Lynyrd Skynyrd", "title": "Free Bird"}, {"id": 255, "category": "Rock Clássico", "artist": "Metallica", "title": "Enter Sandman"}, {"id": 256, "category": "Rock Clássico", "artist": "Metallica", "title": "Nothing Else Matters"}, {"id": 257, "category": "Rock Clássico", "artist": "Metallica", "title": "The Unforgiven"}, {"id": 258, "category": "Rock Clássico", "artist": "Mr. Big", "title": "Green-Tinted Sixties Mind"}, {"id": 259, "category": "Rock Clássico", "artist": "Mr. Big", "title": "To Be With You"}, {"id": 260, "category": "Rock Clássico", "artist": "Mr. Big", "title": "Wild World"}, {"id": 261, "category": "Rock Clássico", "artist": "Nirvana", "title": "About a Girl"}, {"id": 262, "category": "Rock Clássico", "artist": "Nirvana", "title": "Come As You Are"}, {"id": 263, "category": "Rock Clássico", "artist": "Nirvana", "title": "In Bloom"}, {"id": 264, "category": "Rock Clássico", "artist": "Nirvana", "title": "Lithium"}, {"id": 265, "category": "Rock Clássico", "artist": "Nirvana", "title": "Smells Like Teen Spirit"}, {"id": 266, "category": "Rock Clássico", "artist": "Pink Floyd", "title": "Another Brick in the Wall"}, {"id": 267, "category": "Rock Clássico", "artist": "Pink Floyd", "title": "Comfortably Numb"}, {"id": 268, "category": "Rock Clássico", "artist": "Pink Floyd", "title": "Wish You Were Here"}, {"id": 269, "category": "Rock Clássico", "artist": "Queen", "title": "Bohemian Rhapsody"}, {"id": 270, "category": "Rock Clássico", "artist": "Queen", "title": "Don’t Stop Me Now"}, {"id": 271, "category": "Rock Clássico", "artist": "Queen", "title": "We Are the Champions"}, {"id": 272, "category": "Rock Clássico", "artist": "Queen", "title": "We Will Rock You"}, {"id": 273, "category": "Rock Clássico", "artist": "Radiohead", "title": "Creep"}, {"id": 274, "category": "Rock Clássico", "artist": "Red Hot Chili Peppers", "title": "Californication"}, {"id": 275, "category": "Rock Clássico", "artist": "Red Hot Chili Peppers", "title": "Under the Bridge"}, {"id": 276, "category": "Rock Clássico", "artist": "Semisonic", "title": "Closing Time"}, {"id": 277, "category": "Rock Clássico", "artist": "Semisonic", "title": "Secret Smile"}, {"id": 278, "category": "Rock Clássico", "artist": "Silverchair", "title": "Ana's Song"}, {"id": 279, "category": "Rock Clássico", "artist": "Silverchair", "title": "Straight Lines"}, {"id": 280, "category": "Rock Clássico", "artist": "Silverchair", "title": "Tomorrow"}, {"id": 281, "category": "Rock Clássico", "artist": "Steppenwolf", "title": "Born to Be Wild"}, {"id": 282, "category": "Rock Clássico", "artist": "Stereophonics", "title": "Dakota"}, {"id": 283, "category": "Rock Clássico", "artist": "Stereophonics", "title": "Handbags and Gladrags"}, {"id": 284, "category": "Rock Clássico", "artist": "Stereophonics", "title": "Have a Nice Day"}, {"id": 285, "category": "Rock Clássico", "artist": "Stereophonics", "title": "Local Boy in the Photograph"}, {"id": 286, "category": "Rock Clássico", "artist": "Stereophonics", "title": "Maybe Tomorrow"}, {"id": 287, "category": "Rock Clássico", "artist": "The Beatles", "title": "All You Need Is Love"}, {"id": 288, "category": "Rock Clássico", "artist": "The Beatles", "title": "Come Together"}, {"id": 289, "category": "Rock Clássico", "artist": "The Beatles", "title": "Help!"}, {"id": 290, "category": "Rock Clássico", "artist": "The Beatles", "title": "Here Comes the Sun"}, {"id": 291, "category": "Rock Clássico", "artist": "The Beatles", "title": "Hey Jude"}, {"id": 292, "category": "Rock Clássico", "artist": "The Beatles", "title": "Let It Be"}, {"id": 293, "category": "Rock Clássico", "artist": "The Beatles", "title": "Twist and Shout"}, {"id": 294, "category": "Rock Clássico", "artist": "The Beatles", "title": "Yesterday"}, {"id": 295, "category": "Rock Clássico", "artist": "The Killers", "title": "Human"}, {"id": 296, "category": "Rock Clássico", "artist": "The Killers", "title": "Mr. Brightside"}, {"id": 297, "category": "Rock Clássico", "artist": "The Killers", "title": "Read My Mind"}, {"id": 298, "category": "Rock Clássico", "artist": "The Killers", "title": "Somebody Told Me"}, {"id": 299, "category": "Rock Clássico", "artist": "The Killers", "title": "When You Were Young"}, {"id": 300, "category": "Rock Clássico", "artist": "The Rolling Stones", "title": "(I Can’t Get No) Satisfaction"}, {"id": 301, "category": "Rock Clássico", "artist": "The Rolling Stones", "title": "Paint It Black"}, {"id": 302, "category": "Rock Clássico", "artist": "The Temper Trap", "title": "Fader"}, {"id": 303, "category": "Rock Clássico", "artist": "The Temper Trap", "title": "Love Lost"}, {"id": 304, "category": "Rock Clássico", "artist": "The Temper Trap", "title": "Sweet Disposition"}, {"id": 305, "category": "Rock Clássico", "artist": "The Temper Trap", "title": "Trembling Hands"}, {"id": 306, "category": "Rock Clássico", "artist": "The Wallflowers", "title": "6th Avenue Heartache"}, {"id": 307, "category": "Rock Clássico", "artist": "The Wallflowers", "title": "One Headlight"}, {"id": 308, "category": "Rock Clássico", "artist": "The Wallflowers", "title": "Three Marlenas"}, {"id": 309, "category": "Rock Clássico", "artist": "The White Stripes", "title": "Seven Nation Army"}, {"id": 310, "category": "Rock Clássico", "artist": "U2", "title": "Beautiful Day"}, {"id": 311, "category": "Rock Clássico", "artist": "U2", "title": "Every Breaking Wave"}, {"id": 312, "category": "Rock Clássico", "artist": "U2", "title": "I Still Haven’t Found What I’m Looking For"}, {"id": 313, "category": "Rock Clássico", "artist": "U2", "title": "New Year’s Day"}, {"id": 314, "category": "Rock Clássico", "artist": "U2", "title": "One"}, {"id": 315, "category": "Rock Clássico", "artist": "U2", "title": "Pride (In the Name of Love)"}, {"id": 316, "category": "Rock Clássico", "artist": "U2", "title": "Stay (Faraway, So Close!)"}, {"id": 317, "category": "Rock Clássico", "artist": "U2", "title": "Sunday Bloody Sunday"}, {"id": 318, "category": "Rock Clássico", "artist": "U2", "title": "Vertigo"}, {"id": 319, "category": "Rock Clássico", "artist": "U2", "title": "With or Without You"}, {"id": 320, "category": "Rock Clássico", "artist": "Van Halen", "title": "Jump"}, {"id": 321, "category": "Sertanejo", "artist": "Almir Sater", "title": "Chalana"}, {"id": 322, "category": "Sertanejo", "artist": "Almir Sater", "title": "Tocando Em Frente"}, {"id": 323, "category": "Sertanejo", "artist": "Belmonte & Amaraí", "title": "Saudade da Minha Terra"}, {"id": 324, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Bijuteria"}, {"id": 325, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Boate Azul"}, {"id": 326, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Choram as Rosas"}, {"id": 327, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Dormi na Praça"}, {"id": 328, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Inevitável"}, {"id": 329, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Na Conta da Loucura"}, {"id": 330, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Por Um Minuto"}, {"id": 331, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Quer Casar Comigo?"}, {"id": 332, "category": "Sertanejo", "artist": "Bruno & Marrone", "title": "Vidro Fumê"}, {"id": 333, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "60 Dias Apaixonado"}, {"id": 334, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Alô"}, {"id": 335, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Evidências"}, {"id": 336, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Fio de Cabelo"}, {"id": 337, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Fogão de Lenha"}, {"id": 338, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Galopeira"}, {"id": 339, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "No Rancho Fundo"}, {"id": 340, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Nuvem de Lágrimas"}, {"id": 341, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Página de Amigos"}, {"id": 342, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Se Deus Me Ouvisse"}, {"id": 343, "category": "Sertanejo", "artist": "Chitãozinho & Xororó", "title": "Sinônimos"}, {"id": 344, "category": "Sertanejo", "artist": "Gusttavo Lima", "title": "Apelido Carinhoso"}, {"id": 345, "category": "Sertanejo", "artist": "Gusttavo Lima", "title": "Balada"}, {"id": 346, "category": "Sertanejo", "artist": "Gusttavo Lima", "title": "Bloqueado"}, {"id": 347, "category": "Sertanejo", "artist": "Gusttavo Lima", "title": "Zé da Recaída"}, {"id": 348, "category": "Sertanejo", "artist": "Henrique & Juliano", "title": "A Maior Saudade"}, {"id": 349, "category": "Sertanejo", "artist": "Henrique & Juliano", "title": "Arranhão"}, {"id": 350, "category": "Sertanejo", "artist": "Henrique & Juliano", "title": "Até Você Voltar"}, {"id": 351, "category": "Sertanejo", "artist": "Henrique & Juliano", "title": "Cuida Bem Dela"}, {"id": 352, "category": "Sertanejo", "artist": "Henrique & Juliano", "title": "Liberdade Provisória"}, {"id": 353, "category": "Sertanejo", "artist": "Henrique & Juliano", "title": "Vidinha de Balada"}, {"id": 354, "category": "Sertanejo", "artist": "Israel & Rodolffo", "title": "Batom de Cereja"}, {"id": 355, "category": "Sertanejo", "artist": "Jorge & Mateus", "title": "Amo Noite e Dia"}, {"id": 356, "category": "Sertanejo", "artist": "Jorge & Mateus", "title": "Os Anjos Cantam"}, {"id": 357, "category": "Sertanejo", "artist": "Jorge & Mateus", "title": "Paradigmas"}, {"id": 358, "category": "Sertanejo", "artist": "Jorge & Mateus", "title": "Propaganda"}, {"id": 359, "category": "Sertanejo", "artist": "Jorge & Mateus", "title": "Sosseguei"}, {"id": 360, "category": "Sertanejo", "artist": "Jorge & Mateus", "title": "Tijolão"}, {"id": 361, "category": "Sertanejo", "artist": "João Mineiro & Marciano", "title": "Ainda Ontem Chorei de Saudade"}, {"id": 362, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Cheiro de Shampoo"}, {"id": 363, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Coração Espinhado"}, {"id": 364, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Entre Tapas e Beijos"}, {"id": 365, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Eu Juro"}, {"id": 366, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Não Aprendi Dizer Adeus"}, {"id": 367, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Paz na Cama"}, {"id": 368, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Pense em Mim"}, {"id": 369, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Talismã"}, {"id": 370, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Te Amo Demais"}, {"id": 371, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Temporal de Amor"}, {"id": 372, "category": "Sertanejo", "artist": "Leandro & Leonardo", "title": "Um Sonhador"}, {"id": 373, "category": "Sertanejo", "artist": "Luan Santana", "title": "Acordando o Prédio"}, {"id": 374, "category": "Sertanejo", "artist": "Luan Santana", "title": "Meteoro"}, {"id": 375, "category": "Sertanejo", "artist": "Luan Santana", "title": "Te Esperando"}, {"id": 376, "category": "Sertanejo", "artist": "Maiara & Maraisa", "title": "Medo Bobo"}, {"id": 377, "category": "Sertanejo", "artist": "Maiara & Maraisa", "title": "Namora Bobo"}, {"id": 378, "category": "Sertanejo", "artist": "Maiara & Maraisa", "title": "Sorte Que Cê Beija Bem"}, {"id": 379, "category": "Sertanejo", "artist": "Marília Mendonça", "title": "Eu Sei de Cor"}, {"id": 380, "category": "Sertanejo", "artist": "Marília Mendonça", "title": "Graveto"}, {"id": 381, "category": "Sertanejo", "artist": "Marília Mendonça", "title": "Infiel"}, {"id": 382, "category": "Sertanejo", "artist": "Marília Mendonça", "title": "Todo Mundo Vai Sofrer"}, {"id": 383, "category": "Sertanejo", "artist": "Matheus & Kauan", "title": "Adorei"}, {"id": 384, "category": "Sertanejo", "artist": "Matheus & Kauan", "title": "Que Sorte a Nossa"}, {"id": 385, "category": "Sertanejo", "artist": "Matheus & Kauan", "title": "Te Assumi Pro Brasil"}, {"id": 386, "category": "Sertanejo", "artist": "Milionário & José Rico", "title": "A Carta"}, {"id": 387, "category": "Sertanejo", "artist": "Milionário & José Rico", "title": "Decida"}, {"id": 388, "category": "Sertanejo", "artist": "Milionário & José Rico", "title": "Estrada da Vida"}, {"id": 389, "category": "Sertanejo", "artist": "Milionário & José Rico", "title": "Sonhei com Você"}, {"id": 390, "category": "Sertanejo", "artist": "Milionário & José Rico", "title": "Vontade Dividida"}, {"id": 391, "category": "Sertanejo", "artist": "Raul Torres & Florêncio", "title": "Cabocla Tereza"}, {"id": 392, "category": "Sertanejo", "artist": "Renato Teixeira", "title": "Romaria"}, {"id": 393, "category": "Sertanejo", "artist": "Tião Carreiro & Pardinho", "title": "Pagode Em Brasília"}, {"id": 394, "category": "Sertanejo", "artist": "Tonico & Tinoco", "title": "Chico Mineiro"}, {"id": 395, "category": "Sertanejo", "artist": "Tonico & Tinoco", "title": "Moreninha Linda"}, {"id": 396, "category": "Sertanejo", "artist": "Trio Parada Dura", "title": "Telefone Mudo"}, {"id": 397, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "A Ferro e Fogo"}, {"id": 398, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Dois Corações e Uma História"}, {"id": 399, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Dou a Vida Por Um Beijo"}, {"id": 400, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Ela Foi Embora"}, {"id": 401, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Flores Em Vida"}, {"id": 402, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Menina Veneno"}, {"id": 403, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "No Dia Em Que Eu Saí de Casa"}, {"id": 404, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Não Dá Pra Viver Sem Amor"}, {"id": 405, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Pare!"}, {"id": 406, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Pra Mudar Minha Vida"}, {"id": 407, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Pão de Mel"}, {"id": 408, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Quem Será o Seu Outro Amor"}, {"id": 409, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Saudade Bandida"}, {"id": 410, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Tarde Demais"}, {"id": 411, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "Você Vai Ver"}, {"id": 412, "category": "Sertanejo", "artist": "Zezé Di Camargo & Luciano", "title": "É o Amor"}, {"id": 413, "category": "Sertanejo", "artist": "Zé Neto & Cristiano", "title": "Largado às Traças"}, {"id": 414, "category": "Sertanejo", "artist": "Zé Neto & Cristiano", "title": "Notificação Preferida"}, {"id": 415, "category": "Sertanejo", "artist": "Zé Neto & Cristiano", "title": "Seu Polícia"}, {"id": 416, "category": "Samba Brasileiro", "artist": "Almir Guineto", "title": "Insensato Destino"}, {"id": 417, "category": "Samba Brasileiro", "artist": "Arlindo Cruz", "title": "O Show Tem Que Continuar"}, {"id": 418, "category": "Samba Brasileiro", "artist": "Beija-Flor", "title": "Aquele Abraço"}, {"id": 419, "category": "Samba Brasileiro", "artist": "Beth Carvalho", "title": "Coisinha do Pai"}, {"id": 420, "category": "Samba Brasileiro", "artist": "Cartola", "title": "As Rosas Não Falam"}, {"id": 421, "category": "Samba Brasileiro", "artist": "Cartola", "title": "O Mundo É Um Moinho"}, {"id": 422, "category": "Samba Brasileiro", "artist": "Demônios da Garoa", "title": "Trem das Onze"}, {"id": 423, "category": "Samba Brasileiro", "artist": "Dudu Nobre", "title": "A Grande Família"}, {"id": 424, "category": "Samba Brasileiro", "artist": "Exaltasamba", "title": "Livre Pra Voar"}, {"id": 425, "category": "Samba Brasileiro", "artist": "Exaltasamba", "title": "Me Apaixonei Pela Pessoa Errada"}, {"id": 426, "category": "Samba Brasileiro", "artist": "Exaltasamba", "title": "Telegrama"}, {"id": 427, "category": "Samba Brasileiro", "artist": "Fundo de Quintal", "title": "A Amizade"}, {"id": 428, "category": "Samba Brasileiro", "artist": "Fundo de Quintal", "title": "O Show Tem Que Continuar"}, {"id": 429, "category": "Samba Brasileiro", "artist": "Grupo Revelação", "title": "Deixa Acontecer"}, {"id": 430, "category": "Samba Brasileiro", "artist": "Grupo Revelação", "title": "Tá Escrito"}, {"id": 431, "category": "Samba Brasileiro", "artist": "Imperatriz Leopoldinense", "title": "Liberdade, Liberdade"}, {"id": 432, "category": "Samba Brasileiro", "artist": "Jorge Aragão", "title": "Coisa de Pele"}, {"id": 433, "category": "Samba Brasileiro", "artist": "Katinguelê", "title": "Inaraí"}, {"id": 434, "category": "Samba Brasileiro", "artist": "Mangueira", "title": "Exaltação à Mangueira"}, {"id": 435, "category": "Samba Brasileiro", "artist": "Martinho da Vila", "title": "Mulheres"}, {"id": 436, "category": "Samba Brasileiro", "artist": "Mocidade", "title": "Ziriguidum 2001"}, {"id": 437, "category": "Samba Brasileiro", "artist": "Molejo", "title": "Brincadeira de Criança"}, {"id": 438, "category": "Samba Brasileiro", "artist": "Molejo", "title": "Cilada"}, {"id": 439, "category": "Samba Brasileiro", "artist": "Negritude Jr.", "title": "Cohab City"}, {"id": 440, "category": "Samba Brasileiro", "artist": "Portela", "title": "Foi Um Rio Que Passou Em Minha Vida"}, {"id": 441, "category": "Samba Brasileiro", "artist": "Péricles", "title": "Final de Tarde"}, {"id": 442, "category": "Samba Brasileiro", "artist": "Raça Negra", "title": "Cheia de Manias"}, {"id": 443, "category": "Samba Brasileiro", "artist": "Raça Negra", "title": "Cigana"}, {"id": 444, "category": "Samba Brasileiro", "artist": "Salgueiro", "title": "Peguei Um Ita No Norte"}, {"id": 445, "category": "Samba Brasileiro", "artist": "Soweto", "title": "Farol das Estrelas"}, {"id": 446, "category": "Samba Brasileiro", "artist": "Só Pra Contrariar", "title": "Depois do Prazer"}, {"id": 447, "category": "Samba Brasileiro", "artist": "Só Pra Contrariar", "title": "Domingo"}, {"id": 448, "category": "Samba Brasileiro", "artist": "Só Pra Contrariar", "title": "Essa Tal Liberdade"}, {"id": 449, "category": "Samba Brasileiro", "artist": "Só Pra Contrariar", "title": "Que Se Chama Amor"}, {"id": 450, "category": "Samba Brasileiro", "artist": "Thiaguinho", "title": "Caraca, Muleke!"}, {"id": 451, "category": "Samba Brasileiro", "artist": "Thiaguinho", "title": "Ousadia & Alegria"}, {"id": 452, "category": "Samba Brasileiro", "artist": "Unidos da Tijuca", "title": "É Segredo"}, {"id": 453, "category": "Samba Brasileiro", "artist": "Vila Isabel", "title": "Kizomba"}, {"id": 454, "category": "Samba Brasileiro", "artist": "Zeca Pagodinho", "title": "Deixa a Vida Me Levar"}, {"id": 455, "category": "Samba Brasileiro", "artist": "Zeca Pagodinho", "title": "Vai Vadiar"}, {"id": 456, "category": "K-pop", "artist": "BLACKPINK", "title": "DDU-DU DDU-DU"}, {"id": 457, "category": "K-pop", "artist": "BLACKPINK", "title": "How You Like That"}, {"id": 458, "category": "K-pop", "artist": "BLACKPINK", "title": "Kill This Love"}, {"id": 459, "category": "K-pop", "artist": "BLACKPINK", "title": "Lovesick Girls"}, {"id": 460, "category": "K-pop", "artist": "BLACKPINK", "title": "Pink Venom"}, {"id": 461, "category": "K-pop", "artist": "BTS", "title": "Boy With Luv"}, {"id": 462, "category": "K-pop", "artist": "BTS", "title": "Butter"}, {"id": 463, "category": "K-pop", "artist": "BTS", "title": "Dynamite"}, {"id": 464, "category": "K-pop", "artist": "BTS", "title": "Fake Love"}, {"id": 465, "category": "K-pop", "artist": "BTS", "title": "Permission to Dance"}, {"id": 466, "category": "K-pop", "artist": "BTS", "title": "Spring Day"}, {"id": 467, "category": "K-pop", "artist": "EXO", "title": "Growl"}, {"id": 468, "category": "K-pop", "artist": "EXO", "title": "Love Shot"}, {"id": 469, "category": "K-pop", "artist": "Girls' Generation", "title": "Gee"}, {"id": 470, "category": "K-pop", "artist": "Girls' Generation", "title": "Into the New World"}, {"id": 471, "category": "K-pop", "artist": "ITZY", "title": "Dalla Dalla"}, {"id": 472, "category": "K-pop", "artist": "ITZY", "title": "Wannabe"}, {"id": 473, "category": "K-pop", "artist": "IU", "title": "Celebrity"}, {"id": 474, "category": "K-pop", "artist": "IU", "title": "Good Day"}, {"id": 475, "category": "K-pop", "artist": "NewJeans", "title": "Hype Boy"}, {"id": 476, "category": "K-pop", "artist": "NewJeans", "title": "Super Shy"}, {"id": 477, "category": "K-pop", "artist": "PSY", "title": "Gangnam Style"}, {"id": 478, "category": "K-pop", "artist": "PSY", "title": "Gentleman"}, {"id": 479, "category": "K-pop", "artist": "Red Velvet", "title": "Bad Boy"}, {"id": 480, "category": "K-pop", "artist": "Red Velvet", "title": "Psycho"}, {"id": 481, "category": "K-pop", "artist": "SEVENTEEN", "title": "Very Nice"}, {"id": 482, "category": "K-pop", "artist": "Stray Kids", "title": "God's Menu"}, {"id": 483, "category": "K-pop", "artist": "Stray Kids", "title": "Maniac"}, {"id": 484, "category": "K-pop", "artist": "TWICE", "title": "Cheer Up"}, {"id": 485, "category": "K-pop", "artist": "TWICE", "title": "Fancy"}, {"id": 486, "category": "K-pop", "artist": "TWICE", "title": "Feel Special"}, {"id": 487, "category": "K-pop", "artist": "TWICE", "title": "Likey"}, {"id": 488, "category": "K-pop", "artist": "TWICE", "title": "TT"}, {"id": 489, "category": "K-pop", "artist": "TWICE", "title": "What Is Love?"}, {"id": 490, "category": "K-pop", "artist": "TWICE", "title": "Yes or Yes"}, {"id": 491, "category": "Jovem Guarda", "artist": "Carlos Imperial", "title": "A Praça"}, {"id": 492, "category": "Jovem Guarda", "artist": "Erasmo Carlos", "title": "Festa de Arromba"}, {"id": 493, "category": "Jovem Guarda", "artist": "Erasmo Carlos", "title": "Gatinha Manhosa"}, {"id": 494, "category": "Jovem Guarda", "artist": "Erasmo Carlos", "title": "Minha Fama de Mau"}, {"id": 495, "category": "Jovem Guarda", "artist": "Erasmo Carlos", "title": "Sentado à Beira do Caminho"}, {"id": 496, "category": "Jovem Guarda", "artist": "Golden Boys", "title": "Alguém na Multidão"}, {"id": 497, "category": "Jovem Guarda", "artist": "Jerry Adriani", "title": "Doce Doce Amor"}, {"id": 498, "category": "Jovem Guarda", "artist": "Jerry Adriani", "title": "Querida"}, {"id": 499, "category": "Jovem Guarda", "artist": "Martinha", "title": "Eu Daria Minha Vida"}, {"id": 500, "category": "Jovem Guarda", "artist": "Os Incríveis", "title": "Era Um Garoto Que Como Eu Amava os Beatles e os Rolling Stones"}, {"id": 501, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "Além do Horizonte"}, {"id": 502, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "Como É Grande o Meu Amor Por Você"}, {"id": 503, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "Detalhes"}, {"id": 504, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "Namoradinha de Um Amigo Meu"}, {"id": 505, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "O Calhambeque"}, {"id": 506, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "Outra Vez"}, {"id": 507, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "Quero Que Vá Tudo Pro Inferno"}, {"id": 508, "category": "Jovem Guarda", "artist": "Roberto Carlos", "title": "É Proibido Fumar"}, {"id": 509, "category": "Jovem Guarda", "artist": "Ronnie Von", "title": "A Praça"}, {"id": 510, "category": "Jovem Guarda", "artist": "The Fevers", "title": "Mar de Rosas"}, {"id": 511, "category": "Jovem Guarda", "artist": "The Fevers", "title": "Vem Me Ajudar"}, {"id": 512, "category": "Jovem Guarda", "artist": "Wanderléa", "title": "Pare o Casamento"}, {"id": 513, "category": "Jovem Guarda", "artist": "Wanderléa", "title": "Ternura"}, {"id": 514, "category": "Jovem Guarda", "artist": "Wilson Simonal", "title": "Nem Vem Que Não Tem"}, {"id": 515, "category": "Jovem Guarda", "artist": "Wilson Simonal", "title": "País Tropical"}, {"id": 516, "category": "Tropicália", "artist": "Caetano Veloso", "title": "Alegria, Alegria"}, {"id": 517, "category": "Tropicália", "artist": "Caetano Veloso", "title": "Baby"}, {"id": 518, "category": "Tropicália", "artist": "Caetano Veloso", "title": "Leãozinho"}, {"id": 519, "category": "Tropicália", "artist": "Caetano Veloso", "title": "Sozinho"}, {"id": 520, "category": "Tropicália", "artist": "Gal Costa", "title": "Chuva de Prata"}, {"id": 521, "category": "Tropicália", "artist": "Gal Costa", "title": "Meu Nome É Gal"}, {"id": 522, "category": "Tropicália", "artist": "Gal Costa", "title": "Vapor Barato"}, {"id": 523, "category": "Tropicália", "artist": "Gilberto Gil", "title": "Aquele Abraço"}, {"id": 524, "category": "Tropicália", "artist": "Gilberto Gil", "title": "Expresso 2222"}, {"id": 525, "category": "Tropicália", "artist": "Gilberto Gil", "title": "Palco"}, {"id": 526, "category": "Tropicália", "artist": "Gilberto Gil", "title": "Vamos Fugir"}, {"id": 527, "category": "Tropicália", "artist": "Jorge Ben Jor", "title": "Chove Chuva"}, {"id": 528, "category": "Tropicália", "artist": "Jorge Ben Jor", "title": "Mas Que Nada"}, {"id": 529, "category": "Tropicália", "artist": "Jorge Ben Jor", "title": "Taj Mahal"}, {"id": 530, "category": "Tropicália", "artist": "Nara Leão", "title": "A Banda"}, {"id": 531, "category": "Tropicália", "artist": "Novos Baianos", "title": "Mistério do Planeta"}, {"id": 532, "category": "Tropicália", "artist": "Novos Baianos", "title": "Preta Pretinha"}, {"id": 533, "category": "Tropicália", "artist": "Os Mutantes", "title": "Ando Meio Desligado"}, {"id": 534, "category": "Tropicália", "artist": "Os Mutantes", "title": "Panis et Circenses"}, {"id": 535, "category": "Tropicália", "artist": "Tom Zé", "title": "Parque Industrial"}, {"id": 536, "category": "Bossa Nova", "artist": "Antônio Carlos Jobim", "title": "Corcovado"}, {"id": 537, "category": "Bossa Nova", "artist": "Antônio Carlos Jobim", "title": "Garota de Ipanema"}, {"id": 538, "category": "Bossa Nova", "artist": "Antônio Carlos Jobim", "title": "Wave"}, {"id": 539, "category": "Bossa Nova", "artist": "Antônio Carlos Jobim", "title": "Águas de Março"}, {"id": 540, "category": "Bossa Nova", "artist": "Astrud Gilberto", "title": "The Girl from Ipanema"}, {"id": 541, "category": "Bossa Nova", "artist": "Baden Powell", "title": "Samba Triste"}, {"id": 542, "category": "Bossa Nova", "artist": "Carlos Lyra", "title": "Você e Eu"}, {"id": 543, "category": "Bossa Nova", "artist": "João Gilberto", "title": "Chega de Saudade"}, {"id": 544, "category": "Bossa Nova", "artist": "João Gilberto", "title": "Desafinado"}, {"id": 545, "category": "Bossa Nova", "artist": "João Gilberto", "title": "O Pato"}, {"id": 546, "category": "Bossa Nova", "artist": "Marcos Valle", "title": "Samba de Verão"}, {"id": 547, "category": "Bossa Nova", "artist": "Miúcha", "title": "Pela Luz dos Olhos Teus"}, {"id": 548, "category": "Bossa Nova", "artist": "Nara Leão", "title": "O Barquinho"}, {"id": 549, "category": "Bossa Nova", "artist": "Roberto Menescal", "title": "O Barquinho"}, {"id": 550, "category": "Bossa Nova", "artist": "Stan Getz & João Gilberto", "title": "Desafinado"}, {"id": 551, "category": "Bossa Nova", "artist": "Sylvia Telles", "title": "Dindi"}, {"id": 552, "category": "Bossa Nova", "artist": "Tom Jobim", "title": "Insensatez"}, {"id": 553, "category": "Bossa Nova", "artist": "Tom Jobim", "title": "Meditação"}, {"id": 554, "category": "Bossa Nova", "artist": "Tom Jobim", "title": "Samba do Avião"}, {"id": 555, "category": "Bossa Nova", "artist": "Vinicius de Moraes", "title": "Tarde em Itapoã"}, {"id": 556, "category": "Gaúchas", "artist": "Baitaca", "title": "Do Fundo da Grota"}, {"id": 557, "category": "Gaúchas", "artist": "César Oliveira & Rogério Melo", "title": "Os Loco Lá da Fronteira"}, {"id": 558, "category": "Gaúchas", "artist": "César Oliveira & Rogério Melo", "title": "Tropa de Osso"}, {"id": 559, "category": "Gaúchas", "artist": "Gaúcho da Fronteira", "title": "Veterano"}, {"id": 560, "category": "Gaúchas", "artist": "Grupo Rodeio", "title": "De Coração"}, {"id": 561, "category": "Gaúchas", "artist": "Grupo Rodeio", "title": "Grito de Liberdade"}, {"id": 562, "category": "Gaúchas", "artist": "João Luiz Corrêa", "title": "Balanço do Bugio"}, {"id": 563, "category": "Gaúchas", "artist": "João Luiz Corrêa", "title": "Batendo Água"}, {"id": 564, "category": "Gaúchas", "artist": "Luiz Marenco", "title": "Quando o Verso Vem Pra Alma"}, {"id": 565, "category": "Gaúchas", "artist": "Os Bertussi", "title": "Deixa Eu Dormir"}, {"id": 566, "category": "Gaúchas", "artist": "Os Bertussi", "title": "Vaneirão da Serra"}, {"id": 567, "category": "Gaúchas", "artist": "Os Fagundes", "title": "Canto Alegretense"}, {"id": 568, "category": "Gaúchas", "artist": "Os Monarcas", "title": "Eu Sou do Sul"}, {"id": 569, "category": "Gaúchas", "artist": "Os Monarcas", "title": "Tordilho Negro"}, {"id": 570, "category": "Gaúchas", "artist": "Os Serranos", "title": "Bailanta do Tio Flor"}, {"id": 571, "category": "Gaúchas", "artist": "Os Serranos", "title": "Criado em Galpão"}, {"id": 572, "category": "Gaúchas", "artist": "Pedro Ortaça", "title": "Rancheira de Carreirada"}, {"id": 573, "category": "Gaúchas", "artist": "Renato Borghetti", "title": "Tio Bilia na Oito Baixos"}, {"id": 574, "category": "Gaúchas", "artist": "Shana Müller", "title": "Carreteando"}, {"id": 575, "category": "Gaúchas", "artist": "Tchê Barbaridade", "title": "La Vem o Gaiteiro"}, {"id": 576, "category": "Gaúchas", "artist": "Tchê Barbaridade", "title": "Tchê Barbaridade"}, {"id": 577, "category": "Gaúchas", "artist": "Tchê Garotos", "title": "Vaneira das Meninas"}, {"id": 578, "category": "Gaúchas", "artist": "Teixeirinha", "title": "Coração de Luto"}, {"id": 579, "category": "Gaúchas", "artist": "Teixeirinha", "title": "Querência Amada"}, {"id": 580, "category": "Gaúchas", "artist": "Wilson Paim", "title": "Recuerdos da 28"}, {"id": 581, "category": "Reggae", "artist": "Armandinho", "title": "Desenho de Deus"}, {"id": 582, "category": "Reggae", "artist": "Armandinho", "title": "Outra Vida"}, {"id": 583, "category": "Reggae", "artist": "Armandinho", "title": "Semente"}, {"id": 584, "category": "Reggae", "artist": "Bob Marley", "title": "Could You Be Loved"}, {"id": 585, "category": "Reggae", "artist": "Bob Marley", "title": "Is This Love"}, {"id": 586, "category": "Reggae", "artist": "Bob Marley", "title": "No Woman, No Cry"}, {"id": 587, "category": "Reggae", "artist": "Bob Marley", "title": "One Love"}, {"id": 588, "category": "Reggae", "artist": "Bob Marley", "title": "Redemption Song"}, {"id": 589, "category": "Reggae", "artist": "Bob Marley", "title": "Three Little Birds"}, {"id": 590, "category": "Reggae", "artist": "Chimarruts", "title": "Do Lado de Cá"}, {"id": 591, "category": "Reggae", "artist": "Chimarruts", "title": "Versos Simples"}, {"id": 592, "category": "Reggae", "artist": "Cidade Negra", "title": "A Estrada"}, {"id": 593, "category": "Reggae", "artist": "Cidade Negra", "title": "Girassol"}, {"id": 594, "category": "Reggae", "artist": "Cidade Negra", "title": "Onde Você Mora"}, {"id": 595, "category": "Reggae", "artist": "Inner Circle", "title": "Bad Boys"}, {"id": 596, "category": "Reggae", "artist": "Jimmy Cliff", "title": "I Can See Clearly Now"}, {"id": 597, "category": "Reggae", "artist": "Jimmy Cliff", "title": "Many Rivers to Cross"}, {"id": 598, "category": "Reggae", "artist": "Magic!", "title": "Rude"}, {"id": 599, "category": "Reggae", "artist": "Maskavo", "title": "Um Anjo do Céu"}, {"id": 600, "category": "Reggae", "artist": "Natiruts", "title": "Presente de Um Beija-Flor"}, {"id": 601, "category": "Reggae", "artist": "Natiruts", "title": "Quero Ser Feliz Também"}, {"id": 602, "category": "Reggae", "artist": "Natiruts", "title": "Sorri, Sou Rei"}, {"id": 603, "category": "Reggae", "artist": "Sean Paul", "title": "Temperature"}, {"id": 604, "category": "Reggae", "artist": "Shaggy", "title": "Angel"}, {"id": 605, "category": "Reggae", "artist": "Shaggy", "title": "It Wasn't Me"}, {"id": 606, "category": "Reggae", "artist": "SOJA", "title": "True Love"}, {"id": 607, "category": "Reggae", "artist": "Steel Pulse", "title": "Your House"}, {"id": 608, "category": "Reggae", "artist": "Toots & The Maytals", "title": "Pressure Drop"}, {"id": 609, "category": "Reggae", "artist": "UB40", "title": "Kingston Town"}, {"id": 610, "category": "Reggae", "artist": "UB40", "title": "Red Red Wine"}, {"id": 611, "category": "Hip Hop / Rap", "artist": "50 Cent", "title": "In Da Club"}, {"id": 612, "category": "Hip Hop / Rap", "artist": "Black Eyed Peas", "title": "Where Is the Love?"}, {"id": 613, "category": "Hip Hop / Rap", "artist": "Cardi B", "title": "I Like It"}, {"id": 614, "category": "Hip Hop / Rap", "artist": "Coolio", "title": "Gangsta's Paradise"}, {"id": 615, "category": "Hip Hop / Rap", "artist": "Drake", "title": "Hotline Bling"}, {"id": 616, "category": "Hip Hop / Rap", "artist": "Drake", "title": "One Dance"}, {"id": 617, "category": "Hip Hop / Rap", "artist": "Eminem", "title": "Lose Yourself"}, {"id": 618, "category": "Hip Hop / Rap", "artist": "Eminem", "title": "The Real Slim Shady"}, {"id": 619, "category": "Hip Hop / Rap", "artist": "Eminem", "title": "Without Me"}, {"id": 620, "category": "Hip Hop / Rap", "artist": "Jay-Z", "title": "Empire State of Mind"}, {"id": 621, "category": "Hip Hop / Rap", "artist": "Kanye West", "title": "Gold Digger"}, {"id": 622, "category": "Hip Hop / Rap", "artist": "Kanye West", "title": "Stronger"}, {"id": 623, "category": "Hip Hop / Rap", "artist": "Kendrick Lamar", "title": "HUMBLE."}, {"id": 624, "category": "Hip Hop / Rap", "artist": "Macklemore & Ryan Lewis", "title": "Thrift Shop"}, {"id": 625, "category": "Hip Hop / Rap", "artist": "Missy Elliott", "title": "Work It"}, {"id": 626, "category": "Hip Hop / Rap", "artist": "Nicki Minaj", "title": "Super Bass"}, {"id": 627, "category": "Hip Hop / Rap", "artist": "Outkast", "title": "Ms. Jackson"}, {"id": 628, "category": "Hip Hop / Rap", "artist": "Post Malone", "title": "rockstar"}, {"id": 629, "category": "Hip Hop / Rap", "artist": "Snoop Dogg", "title": "Drop It Like It's Hot"}, {"id": 630, "category": "Hip Hop / Rap", "artist": "The Notorious B.I.G.", "title": "Hypnotize"}, {"id": 631, "category": "Hip Hop / Rap", "artist": "The Sugarhill Gang", "title": "Rapper's Delight"}, {"id": 632, "category": "Hip Hop / Rap", "artist": "Travis Scott", "title": "SICKO MODE"}, {"id": 633, "category": "Hip Hop / Rap", "artist": "Tupac", "title": "California Love"}, {"id": 634, "category": "Hip Hop / Rap", "artist": "Will Smith", "title": "Gettin' Jiggy Wit It"}, {"id": 635, "category": "Hip Hop / Rap", "artist": "Wiz Khalifa", "title": "See You Again"}, {"id": 636, "category": "Hits Recentes", "artist": "Adele", "title": "Easy On Me"}, {"id": 637, "category": "Hits Recentes", "artist": "Beyoncé", "title": "BREAK MY SOUL"}, {"id": 638, "category": "Hits Recentes", "artist": "Beyoncé", "title": "CUFF IT"}, {"id": 639, "category": "Hits Recentes", "artist": "David Guetta & Bebe Rexha", "title": "I’m Good (Blue)"}, {"id": 640, "category": "Hits Recentes", "artist": "Doja Cat", "title": "Kiss Me More"}, {"id": 641, "category": "Hits Recentes", "artist": "Doja Cat", "title": "Paint The Town Red"}, {"id": 642, "category": "Hits Recentes", "artist": "Dua Lipa", "title": "Houdini"}, {"id": 643, "category": "Hits Recentes", "artist": "Ed Sheeran", "title": "Shivers"}, {"id": 644, "category": "Hits Recentes", "artist": "Elton John", "title": "Goodbye Yellow Brick Road (viral)"}, {"id": 645, "category": "Hits Recentes", "artist": "Elton John & Dua Lipa", "title": "Cold Heart (PNAU Remix)"}, {"id": 646, "category": "Hits Recentes", "artist": "GAYLE", "title": "abcdefu"}, {"id": 647, "category": "Hits Recentes", "artist": "Glass Animals", "title": "Heat Waves"}, {"id": 648, "category": "Hits Recentes", "artist": "Harry Styles", "title": "Late Night Talking"}, {"id": 649, "category": "Hits Recentes", "artist": "Hozier", "title": "Too Sweet"}, {"id": 650, "category": "Hits Recentes", "artist": "Imagine Dragons", "title": "Bones"}, {"id": 651, "category": "Hits Recentes", "artist": "Imagine Dragons & JID", "title": "Enemy"}, {"id": 652, "category": "Hits Recentes", "artist": "Jack Harlow", "title": "Lovin On Me"}, {"id": 653, "category": "Hits Recentes", "artist": "Justin Bieber", "title": "Peaches"}, {"id": 654, "category": "Hits Recentes", "artist": "JVKE", "title": "golden hour"}, {"id": 655, "category": "Hits Recentes", "artist": "Lil Nas X", "title": "INDUSTRY BABY"}, {"id": 656, "category": "Hits Recentes", "artist": "Lil Nas X", "title": "MONTERO (Call Me By Your Name)"}, {"id": 657, "category": "Hits Recentes", "artist": "Lizzo", "title": "About Damn Time"}, {"id": 658, "category": "Hits Recentes", "artist": "Meghan Trainor", "title": "Made You Look"}, {"id": 659, "category": "Hits Recentes", "artist": "Miley Cyrus", "title": "Used To Be Young"}, {"id": 660, "category": "Hits Recentes", "artist": "Måneskin", "title": "Beggin’"}, {"id": 661, "category": "Hits Recentes", "artist": "Olivia Rodrigo", "title": "deja vu"}, {"id": 662, "category": "Hits Recentes", "artist": "Olivia Rodrigo", "title": "vampire"}, {"id": 663, "category": "Hits Recentes", "artist": "PinkPantheress & Ice Spice", "title": "Boy’s a liar Pt. 2"}, {"id": 664, "category": "Hits Recentes", "artist": "Rema & Selena Gomez", "title": "Calm Down"}, {"id": 665, "category": "Hits Recentes", "artist": "Sabrina Carpenter", "title": "Espresso"}, {"id": 666, "category": "Hits Recentes", "artist": "Sabrina Carpenter", "title": "Please Please Please"}, {"id": 667, "category": "Hits Recentes", "artist": "Sam Fender", "title": "Seventeen Going Under"}, {"id": 668, "category": "Hits Recentes", "artist": "Sam Smith & Kim Petras", "title": "Unholy"}, {"id": 669, "category": "Hits Recentes", "artist": "Sia", "title": "Unstoppable"}, {"id": 670, "category": "Hits Recentes", "artist": "SZA", "title": "Kill Bill"}, {"id": 671, "category": "Hits Recentes", "artist": "SZA", "title": "Snooze"}, {"id": 672, "category": "Hits Recentes", "artist": "Tate McRae", "title": "greedy"}, {"id": 673, "category": "Hits Recentes", "artist": "Tate McRae", "title": "you broke me first"}, {"id": 674, "category": "Hits Recentes", "artist": "Teddy Swims", "title": "Lose Control"}, {"id": 675, "category": "Hits Recentes", "artist": "The Kid LAROI & Justin Bieber", "title": "STAY"}, {"id": 676, "category": "Românticas", "artist": "Bee Gees", "title": "How Deep Is Your Love"}, {"id": 677, "category": "Românticas", "artist": "Bee Gees", "title": "Words"}, {"id": 678, "category": "Românticas", "artist": "Berlin", "title": "Take My Breath Away"}, {"id": 679, "category": "Românticas", "artist": "Bon Jovi", "title": "Always"}, {"id": 680, "category": "Internacional", "artist": "Bonnie Tyler", "title": "Total Eclipse of the Heart"}, {"id": 681, "category": "Românticas", "artist": "Bruno Mars", "title": "Just the Way You Are"}, {"id": 682, "category": "Românticas", "artist": "Bruno Mars", "title": "When I Was Your Man"}, {"id": 683, "category": "Românticas", "artist": "Bryan Adams", "title": "(Everything I Do) I Do It for You"}, {"id": 684, "category": "Românticas", "artist": "Bryan Adams", "title": "Heaven"}, {"id": 685, "category": "Românticas", "artist": "Bryan Adams", "title": "Please Forgive Me"}, {"id": 686, "category": "Românticas", "artist": "Celine Dion", "title": "Because You Loved Me"}, {"id": 687, "category": "Românticas", "artist": "Celine Dion", "title": "My Heart Will Go On"}, {"id": 688, "category": "Românticas", "artist": "Chicago", "title": "If You Leave Me Now"}, {"id": 689, "category": "Românticas", "artist": "Christina Perri", "title": "A Thousand Years"}, {"id": 690, "category": "Românticas", "artist": "Coldplay", "title": "Fix You"}, {"id": 691, "category": "Internacional", "artist": "Cyndi Lauper", "title": "Time After Time"}, {"id": 692, "category": "Românticas", "artist": "Diana Ross & Lionel Richie", "title": "Endless Love"}, {"id": 693, "category": "Românticas", "artist": "Ed Sheeran", "title": "Perfect"}, {"id": 694, "category": "Românticas", "artist": "Ed Sheeran", "title": "Photograph"}, {"id": 695, "category": "Românticas", "artist": "Ed Sheeran", "title": "Thinking Out Loud"}, {"id": 696, "category": "Românticas", "artist": "Elvis Presley", "title": "Can’t Help Falling in Love"}, {"id": 697, "category": "Românticas", "artist": "Extreme", "title": "More Than Words"}, {"id": 698, "category": "Internacional", "artist": "George Michael", "title": "Careless Whisper"}, {"id": 699, "category": "Internacional", "artist": "Glenn Medeiros", "title": "Nothing’s Gonna Change My Love for You"}, {"id": 700, "category": "Românticas", "artist": "Goo Goo Dolls", "title": "Iris"}, {"id": 701, "category": "Românticas", "artist": "John Legend", "title": "All of Me"}, {"id": 702, "category": "Românticas", "artist": "Journey", "title": "Faithfully"}, {"id": 703, "category": "Românticas", "artist": "Journey", "title": "Open Arms"}, {"id": 704, "category": "Românticas", "artist": "Mariah Carey", "title": "Hero"}, {"id": 705, "category": "Românticas", "artist": "Mariah Carey", "title": "Without You"}, {"id": 706, "category": "Românticas", "artist": "Maroon 5", "title": "She Will Be Loved"}, {"id": 707, "category": "Românticas", "artist": "Maroon 5", "title": "This Love"}, {"id": 708, "category": "Românticas", "artist": "Mr. Big", "title": "To Be With You"}, {"id": 709, "category": "Românticas", "artist": "Phil Collins", "title": "Against All Odds"}, {"id": 710, "category": "Românticas", "artist": "Sam Smith", "title": "Stay With Me"}, {"id": 711, "category": "Românticas", "artist": "Savage Garden", "title": "Truly Madly Deeply"}, {"id": 712, "category": "Românticas", "artist": "Sixpence None the Richer", "title": "Kiss Me"}, {"id": 713, "category": "Internacional", "artist": "The Righteous Brothers", "title": "Unchained Melody"}, {"id": 714, "category": "Românticas", "artist": "Toni Braxton", "title": "Un-break My Heart"}, {"id": 715, "category": "Românticas", "artist": "Whitney Houston", "title": "I Will Always Love You"}, {"id": 716, "artist": "Mamonas Assassinas", "title": "Pelados em Santos", "category": "BOOM!"}, {"id": 717, "artist": "É o Tchan", "title": "Segura o Tchan", "category": "BOOM!"}, {"id": 718, "artist": "Bonde do Tigrão", "title": "Cerol na Mão", "category": "BOOM!"}, {"id": 719, "artist": "Rouge", "title": "Ragatanga", "category": "BOOM!"}, {"id": 720, "artist": "Sidney Magal", "title": "Meu Sangue Ferve por Você", "category": "BOOM!"}, {"id": 721, "artist": "Gretchen", "title": "Conga Conga Conga", "category": "BOOM!"}, {"id": 722, "artist": "Latino", "title": "Festa no Apê", "category": "BOOM!"}, {"id": 723, "artist": "Joelma", "title": "Voando pro Pará", "category": "BOOM!"}, {"id": 724, "artist": "MC Fioti", "title": "Bum Bum Tam Tam", "category": "BOOM!"}, {"id": 725, "artist": "Falcão", "title": "I’m Not Dog No", "category": "BOOM!"}, {"id": 726, "artist": "Aqua", "title": "Barbie Girl", "category": "BOOM!"}, {"id": 727, "artist": "Ylvis", "title": "What Does the Fox Say?", "category": "BOOM!"}, {"id": 728, "artist": "PSY", "title": "Gangnam Style", "category": "BOOM!"}, {"id": 729, "artist": "Rick Astley", "title": "Never Gonna Give You Up", "category": "BOOM!"}, {"id": 730, "artist": "Eiffel 65", "title": "Blue (Da Ba Dee)", "category": "BOOM!"}, {"id": 731, "artist": "O-Zone", "title": "Dragostea Din Tei", "category": "BOOM!"}, {"id": 732, "artist": "Piko-Taro", "title": "PPAP (Pen-Pineapple-Apple-Pen)", "category": "BOOM!"}, {"id": 733, "artist": "Celine Dion", "title": "My Heart Will Go On", "category": "BOOM!"}, {"id": 734, "artist": "Adele", "title": "Someone Like You", "category": "BOOM!"}, {"id": 735, "artist": "Eric Carmen", "title": "All By Myself", "category": "BOOM!"}, {"id": 736, "artist": "Aerosmith", "title": "I Don't Want to Miss a Thing", "category": "BOOM!"}, {"id": 737, "artist": "Rebecca Black", "title": "Friday", "category": "BOOM!"}, {"id": 738, "artist": "Pinkfong", "title": "Baby Shark", "category": "BOOM!"}, {"id": 739, "artist": "Crazy Frog", "title": "Axel F", "category": "BOOM!"}, {"id": 740, "artist": "Los del Río", "title": "Macarena", "category": "BOOM!"}, {"id": 741, "artist": "ABBA", "title": "Dancing Queen", "category": "BOOM!"}, {"id": 742, "artist": "Gloria Gaynor", "title": "I Will Survive", "category": "BOOM!"}, {"id": 743, "artist": "Bon Jovi", "title": "Livin' on a Prayer", "category": "BOOM!"}, {"id": 744, "artist": "Backstreet Boys", "title": "I Want It That Way", "category": "BOOM!"}, {"id": 745, "artist": "Queen", "title": "Bohemian Rhapsody", "category": "BOOM!"}, {"id": 746, "artist": "José Augusto", "title": "Aguenta Coração", "category": "Românticas"}, {"id": 747, "artist": "Reginaldo Rossi", "title": "Garçom", "category": "Românticas"}, {"id": 748, "artist": "Amado Batista", "title": "Princesa", "category": "Românticas"}, {"id": 749, "artist": "Wando", "title": "Fogo e Paixão", "category": "Românticas"}, {"id": 750, "artist": "Odair José", "title": "Eu Vou Tirar Você Desse Lugar", "category": "Românticas"}, {"id": 751, "artist": "Guilherme Arantes", "title": "Planeta Água", "category": "Pop/Rock BR"}, {"id": 752, "artist": "Zé Ramalho", "title": "Avôhai", "category": "Pop/Rock BR"}, {"id": 753, "artist": "Rihanna", "title": "Diamonds", "category": "Internacional"}, {"id": 754, "artist": "Backstreet Boys", "title": "As Long As You Love Me", "category": "Internacional"}, {"id": 755, "artist": "Backstreet Boys", "title": "Quit Playing Games (With My Heart)", "category": "Internacional"}, {"id": 756, "artist": "*NSYNC", "title": "Bye Bye Bye", "category": "Internacional"}, {"id": 757, "artist": "*NSYNC", "title": "It's Gonna Be Me", "category": "Internacional"}, {"id": 758, "artist": "*NSYNC", "title": "Tearin' Up My Heart", "category": "Internacional"}, {"id": 759, "artist": "*NSYNC", "title": "This I Promise You", "category": "Internacional"}, {"id": 760, "artist": "Christina Aguilera", "title": "Beautiful", "category": "Internacional"}, {"id": 761, "artist": "Christina Aguilera", "title": "Fighter", "category": "Internacional"}, {"id": 762, "artist": "Christina Aguilera", "title": "Hurt", "category": "Internacional"}, {"id": 763, "artist": "Christina Aguilera", "title": "What a Girl Wants", "category": "Internacional"}, {"id": 764, "artist": "Lionel Richie", "title": "Hello", "category": "Internacional"}, {"id": 765, "artist": "Richard Marx", "title": "Right Here Waiting", "category": "Internacional"}, {"id": 766, "artist": "Zezé Di Camargo & Luciano", "title": "Sonho de Amor", "category": "Sertanejo"}, {"id": 767, "artist": "Zezé Di Camargo & Luciano", "title": "Pra Não Pensar em Você", "category": "Sertanejo"}, {"id": 768, "artist": "Zezé Di Camargo & Luciano", "title": "Indiferença", "category": "Sertanejo"}, {"id": 769, "artist": "Zezé Di Camargo & Luciano", "title": "Mudar de Vida", "category": "Sertanejo"}, {"id": 770, "artist": "Zezé Di Camargo & Luciano", "title": "Te Vi, Bebi", "category": "Sertanejo"}, {"id": 771, "artist": "Zezé Di Camargo & Luciano", "title": "Preciso Ser Amado", "category": "Sertanejo"}, {"id": 772, "artist": "Zezé Di Camargo & Luciano", "title": "Cada Volta é um Recomeço", "category": "Sertanejo"}, {"id": 773, "artist": "Zezé Di Camargo & Luciano", "title": "Sem Medo de Ser Feliz", "category": "Sertanejo"}, {"id": 774, "artist": "Zezé Di Camargo & Luciano", "title": "Nascemos Pra Cantar", "category": "Sertanejo"}, {"id": 775, "artist": "Zezé Di Camargo & Luciano", "title": "Depois de Você", "category": "Sertanejo"}, {"id": 776, "artist": "Zezé Di Camargo & Luciano", "title": "Diz Pro Meu Olhar", "category": "Sertanejo"}];
+window.songs = songs;
+const categories = ["Pop/Rock BR", "Internacional", "Rock Clássico", "Sertanejo", "Samba Brasileiro", "Hits Recentes", "Românticas", "Reggae", "K-pop", "Jovem Guarda", "Tropicália", "Bossa Nova", "Gaúchas", "Hip Hop / Rap", "BOOM!"];
+const catColors = {"Pop/Rock BR": "#b6ff00", "Internacional": "#1DB954", "Rock Clássico": "#8a5cff", "Sertanejo": "#ff00d2", "Samba Brasileiro": "#ffd166", "Hits Recentes": "#00d5ff", "Românticas": "#ff5d8f", "Reggae": "#2ecc71", "K-pop": "#ff4fd8", "Jovem Guarda": "#f4a261", "Tropicália": "#00f5d4", "Bossa Nova": "#4dabf7", "Gaúchas": "#e63946", "Hip Hop / Rap": "#9b5de5", "BOOM!": "#ff003c"};
+
+const splashEl = document.getElementById('splash');
+
+document.body.classList.add('lock');
+const chipsEl = document.getElementById('chips');
+const listEl  = document.getElementById('list');
+
+function ytUrl(artist, title){
+  const q = artist + " " + title + " karaoke lyrics instrumental";
+  return "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+}
+
+function setAccent(cat){
+  const c = catColors[cat] || "#b6ff00";
+  document.documentElement.style.setProperty('--accent', c);
+}
+
+function renderList(cat){
+  setAccent(cat);
+  document.querySelectorAll('.chip').forEach(b=>{
+    b.classList.toggle('active', b.dataset.cat === cat);
+  });
+  const filtered = songs.filter(s => s.category === cat);
+
+  listEl.classList.remove('form');
+  listEl.innerHTML = filtered.map((s, idx)=>{
+    const id = String(s.id).padStart(3,'0');
+    const href = ytUrl(s.artist, s.title);
+    const d = Math.min(idx, 22) * 35;
+    return `
+      <a class="row" data-id="${s.id}" style="--d:${d}ms" href="${href}" target="_blank" rel="noopener">
+        <div class="num">${id}</div>
+        <div class="meta">
+          <div class="song">${s.title}</div>
+          <div class="artist">${s.artist}</div>
+        </div>
+        <div class="badge" aria-hidden="true"></div>
+      </a>
+    `;
+  }).join("");
+
+  requestAnimationFrame(()=> listEl.classList.add('form'));
+}
+
+chipsEl.innerHTML = categories.map(c => `<button class="chip" type="button" data-cat="${c}">${c}</button>`).join("");
+chipsEl.querySelectorAll('.chip').forEach(btn=>{
+  btn.addEventListener('click', ()=> renderList(btn.dataset.cat));
+});
+
+// Splash timing (3s) + tap to skip
+function hideSplash(){
+  if(!splashEl) return;
+  splashEl.classList.add('hideSplash');
+  document.body.classList.remove('lock');
+  setTimeout(()=>{ splashEl.remove(); }, 520);
+}
+setTimeout(hideSplash, 3000);
+splashEl.addEventListener('click', hideSplash);
+
+splashEl.addEventListener('touchmove', (e)=>e.preventDefault(), {passive:false});
+
+renderList(categories[0]);
+</script>
+
+
+  <div id="queueFab" class="hidden" aria-label="Fila" title="Fila">
+    <div class="dot"></div>
+    <div class="count" id="queueCount">0</div>
+  </div>
+
+  <div id="queueOverlay" aria-hidden="true"></div>
+
+  <div id="queueSheet" aria-label="Fila de músicas">
+    <div id="queueHeader">
+      <div class="qtitle">Fila</div>
+      <div class="qactions">
+        <button class="qbtn" id="queueClear">Limpar</button>
+        <button class="qbtn primary" id="queueClose">Fechar</button>
+      </div>
+    </div>
+    <div class="holdHint">Segure uma música por ~0,5s para adicionar na fila.</div>
+    <div id="queueList"></div>
+  </div>
+
+
+<script>
+(function(){
+  const $ = (q)=>document.querySelector(q);
+
+  // Theme handling
+  function applyTheme(cat){
+    try{ document.body.setAttribute('data-theme', cat || ''); }catch(e){}
+  }
+
+  // Queue state
+  let queue = [];
+  const fab = $('#queueFab');
+  const countEl = $('#queueCount');
+  const overlay = $('#queueOverlay');
+  const sheet = $('#queueSheet');
+  const listEl = $('#queueList');
+
+  function updateFab(){
+    const n = queue.length;
+    countEl.textContent = String(n);
+    if(n>0) fab.classList.remove('hidden');
+    else fab.classList.add('hidden');
+  }
+  function renderQueue(){
+    listEl.innerHTML = '';
+    if(queue.length === 0){
+      const empty = document.createElement('div');
+      empty.style.padding = '14px 10px';
+      empty.style.color = 'var(--muted)';
+      empty.style.fontWeight = '800';
+      empty.textContent = 'Fila vazia.';
+      listEl.appendChild(empty);
+      return;
+    }
+    queue.forEach((s, idx)=>{
+      const row = document.createElement('div');
+      row.className = 'qitem';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const m1 = document.createElement('div');
+      m1.className = 'm1';
+      m1.textContent = `${s.artist} - ${s.title}`;
+      const m2 = document.createElement('div');
+      m2.className = 'm2';
+      m2.textContent = `${String(s.id).padStart(3,'0')} • ${s.category}`;
+      meta.appendChild(m1); meta.appendChild(m2);
+
+      const rem = document.createElement('button');
+      rem.className = 'remove';
+      rem.textContent = '×';
+      rem.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        queue.splice(idx, 1);
+        updateFab();
+        renderQueue();
+      });
+
+      row.appendChild(meta);
+      row.appendChild(rem);
+      listEl.appendChild(row);
+    });
+  }
+  function openQueue(){
+    overlay.classList.add('show');
+    sheet.classList.add('show');
+  }
+  function closeQueue(){
+    overlay.classList.remove('show');
+    sheet.classList.remove('show');
+  }
+
+  fab.addEventListener('click', (e)=>{ e.stopPropagation(); renderQueue(); openQueue(); });
+  overlay.addEventListener('click', closeQueue);
+  $('#queueClose').addEventListener('click', closeQueue);
+  $('#queueClear').addEventListener('click', ()=>{ queue=[]; updateFab(); renderQueue(); closeQueue(); });
+
+  // Long-press to add
+  function attachLongPress(){
+    const rows = document.querySelectorAll('.row[data-id]');
+    rows.forEach(el=>{
+      if(el.__lpAttached) return;
+      el.__lpAttached = true;
+
+      let timer = null;
+      let moved = false;
+
+      const start = (e)=>{
+        moved = false;
+        if(timer) clearTimeout(timer);
+        timer = setTimeout(()=>{
+          if(moved) return;
+          const sid = el.getAttribute('data-id');
+          if(!sid) return;
+          const song = (window.songs || []).find(x=>String(x.id)===String(sid));
+          if(!song) return;
+
+          if(queue.some(q=>q.id===song.id)) {
+            el.style.outline = '2px solid var(--accent)';
+            setTimeout(()=>{ el.style.outline=''; }, 220);
+            return;
+          }
+
+          queue.push(song);
+          updateFab();
+
+          // feedback
+          el.style.transform = 'scale(0.99)';
+          el.style.boxShadow = '0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent) inset, 0 10px 24px rgba(0,0,0,.35)';
+          setTimeout(()=>{ el.style.transform=''; el.style.boxShadow=''; }, 260);
+        }, 520);
+      };
+      const move = ()=>{
+        moved = true;
+        if(timer) clearTimeout(timer);
+      };
+      const end = ()=>{
+        if(timer) clearTimeout(timer);
+      };
+
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('scroll', move, {passive:true});
+    });
+  }
+
+  // Hook into existing rendering
+  const origRender = window.renderList || window.render || null;
+
+  // Swipe-right (touch) to add to queue
+  function attachSwipe(){
+    const rows = document.querySelectorAll('.row[data-id]');
+    rows.forEach(el=>{
+      if(el.__swipeAttached) return;
+      el.__swipeAttached = true;
+
+      let startX = 0, startY = 0;
+      let dx = 0, dy = 0;
+      let swiping = false;
+
+      const onStart = (e)=>{
+        if(!e.touches || e.touches.length!==1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        dx = dy = 0;
+        swiping = false;
+        el.__blockClick = false;
+      };
+
+      const onMove = (e)=>{
+        if(!e.touches || e.touches.length!==1) return;
+        dx = e.touches[0].clientX - startX;
+        dy = e.touches[0].clientY - startY;
+
+        // only start swiping if horizontal intention is clear
+        if(!swiping){
+          if(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) + 6){
+            swiping = true;
+            el.style.transition = 'none';
+          } else {
+            return;
+          }
+        }
+        if(swiping){
+          if(dx < 0) dx = 0;
+          el.style.transform = `translateX(${dx}px)`;
+          el.__blockClick = true;
+        }
+      };
+
+      const onEnd = ()=>{
+        if(swiping){
+          const threshold = 60;
+          const sid = el.getAttribute('data-id');
+          const song = (window.songs || []).find(x=>String(x.id)===String(sid));
+          if(song && dx > threshold){
+            if(!queue.some(q=>q.id===song.id)){
+              queue.push(song);
+              updateFab();
+              // impact feedback
+              el.classList.add('impact');
+              setTimeout(()=>el.classList.remove('impact'), 260);
+
+              const fab = document.querySelector('#queueFab');
+              if(fab){
+                fab.classList.add('pop');
+                setTimeout(()=>fab.classList.remove('pop'), 320);
+              }
+            } else {
+              el.style.outline = '2px solid var(--accent)';
+              setTimeout(()=>{ el.style.outline=''; }, 220);
+            }
+          }
+          // snap back
+          el.style.transition = 'transform .18s ease';
+          el.style.transform = 'translateX(0px)';
+          setTimeout(()=>{ el.style.transition=''; }, 220);
+          setTimeout(()=>{ el.__blockClick=false; }, 180);
+        }
+        swiping = false;
+        dx = dy = 0;
+      };
+
+      el.addEventListener('touchstart', onStart, {passive:true});
+      el.addEventListener('touchmove', onMove, {passive:true});
+      el.addEventListener('touchend', onEnd);
+      el.addEventListener('touchcancel', onEnd);
+
+      // prevent opening link if swipe happened
+      el.addEventListener('click', (e)=>{
+        if(el.__blockClick){
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    });
+  }
+
+  function afterRender(){
+    // apply theme based on selected category chip
+    const active = document.querySelector('.chip.active');
+    const cat = active ? active.getAttribute('data-cat') || active.textContent.trim() : '';
+    applyTheme(cat);
+    attachSwipe();
+  }
+
+  if(typeof origRender === 'function'){
+    // wrap
+    if(window.renderList){
+      window.renderList = function(){
+        const r = origRender.apply(this, arguments);
+        afterRender();
+        return r;
+      };
+    }else if(window.render){
+      window.render = function(){
+        const r = origRender.apply(this, arguments);
+        afterRender();
+        return r;
+      };
+    }
+  }
+
+  // Also listen for category changes if chips exist
+  document.addEventListener('click', (e)=>{
+    const chip = e.target.closest && e.target.closest('.chip');
+    if(chip){
+      setTimeout(afterRender, 0);
+    }
+  });
+
+  // initial
+  setTimeout(afterRender, 0);
+})();
+</script>
+
+</body>
+</html>
